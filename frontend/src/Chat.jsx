@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState } from "react";
+import { api } from "./api.js";
+import { sfx } from "./sound.js";
+
+const naira = (n) => `₦${n.toLocaleString()}`;
+const BUYINS = [500, 1000, 2500, 5000];
+const EMOJI = ["😂", "🔥", "😱", "👏", "🤝"];
+const STATUS = { requested: "waiting", active: "approved", declined: "declined", paid: "repaid", invited: "waiting", playing: "in progress", done: "finished", cancelled: "cancelled" };
+
+export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, compact }) {
+  const name = friend.username;
+  const [msgs, setMsgs] = useState([]);
+  const [text, setText] = useState("");
+  const [action, setAction] = useState(null);
+  const [amount, setAmount] = useState(500);
+  const [err, setErr] = useState("");
+  const list = useRef(null);
+  const sig = useRef("");
+
+  const load = () => api("GET", `/api/chat/${encodeURIComponent(name)}`).then((m) => {
+    const s = JSON.stringify(m);
+    if (s !== sig.current) { sig.current = s; setMsgs(m); }
+  }).catch(() => {});
+  useEffect(() => { load(); const t = setInterval(load, 2500); return () => clearInterval(t); }, [name]);
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [msgs.length]);
+
+  async function send(body) {
+    setErr("");
+    try { await api("POST", `/api/chat/${encodeURIComponent(name)}`, { body }); sfx("click"); load(); }
+    catch (e) { setErr(e.message); }
+  }
+  async function submitAction() {
+    setErr("");
+    try {
+      if (action === "gift") { await api("POST", "/api/transfer", { to: name, amount }); notify(`🎁 Sent ${naira(amount)} to ${name}`); }
+      if (action === "loan") { await api("POST", "/api/loans/friend", { to: name, amount }); notify(`Asked ${name} for ${naira(amount)}`); }
+      if (action === "duel") { const r = await api("POST", "/api/pvp", { friend: name, buyin: amount }); notify(`⚔️ Challenge sent to ${name}`); openDuel(r.id); }
+      setAction(null); load(); onRefresh();
+    } catch (e) { setErr(e.message); }
+  }
+  async function reply(path, accept, after) {
+    setErr("");
+    try { await api("POST", path, { accept }); load(); onRefresh(); after?.(); } catch (e) { setErr(e.message); }
+  }
+  const pick = (a) => { setAction(action === a ? null : a); setAmount(a === "duel" ? 1000 : 500); setErr(""); };
+
+  return (
+    <div className={`chat ${compact ? "compact" : ""}`}>
+      {!compact && (
+        <div className="chat-head">
+          <button className="link back" onClick={onBack}>← Friends</button>
+          <i className={`dot ${friend.online ? "on" : ""}`} /><b>{name}</b><small>{friend.online ? "online" : "offline"}</small>
+          <div className="chat-actions">
+            <button onClick={() => pick("gift")} className={action === "gift" ? "on" : ""}>🎁 Send money</button>
+            <button onClick={() => pick("loan")} className={action === "loan" ? "on" : ""}>🤝 Ask loan</button>
+            <button onClick={() => pick("duel")} className={action === "duel" ? "on" : ""}>⚔️ Duel</button>
+          </div>
+        </div>
+      )}
+      {action && (
+        <div className="action-form">
+          {action === "duel"
+            ? <select value={amount} onChange={(e) => setAmount(+e.target.value)}>{BUYINS.map((b) => <option key={b} value={b}>Buy-in {naira(b)}</option>)}</select>
+            : <input type="number" min={action === "loan" ? 100 : 50} step="50" value={amount} onChange={(e) => setAmount(+e.target.value)} aria-label="Amount" />}
+          <button className="primary" onClick={submitAction}>{action === "gift" ? "Send gift" : action === "loan" ? "Send request" : "Challenge"}</button>
+          <small className="muted">{action === "loan" ? "No interest. You repay from your Wallet." : action === "gift" ? "A gift. You can't take it back." : "Both of you pay the buy-in. Cash out your chips at the end."}</small>
+        </div>
+      )}
+      <div className="msgs" ref={list}>
+        {!msgs.length && <p className="muted center">Say hi to {name} 👋</p>}
+        {msgs.map((m) => m.kind === "system" ? (
+          <div key={m.id} className="sys">{m.mine ? "You" : name}: {m.body}</div>
+        ) : m.card ? (
+          <div key={m.id} className={`mcard ${m.mine ? "mine" : ""}`}>
+            <p>{m.mine ? "You: " : `${name}: `}{m.body}</p>
+            <span className={`pill ${m.card.status}`}>{STATUS[m.card.status] || m.card.status}</span>
+            {m.card.can_respond && m.card.type === "loan" && (
+              <div className="actions"><button className="primary" onClick={() => reply(`/api/loans/${m.card.id}/respond`, true, () => notify("Loan sent 🤝"))}>Lend {naira(m.card.amount)}</button>
+                <button onClick={() => reply(`/api/loans/${m.card.id}/respond`, false)}>Decline</button></div>)}
+            {m.card.can_respond && m.card.type === "challenge" && (
+              <div className="actions"><button className="primary" onClick={() => reply(`/api/pvp/${m.card.id}/respond`, true, () => openDuel(m.card.id))}>Accept {naira(m.card.buyin)} duel</button>
+                <button onClick={() => reply(`/api/pvp/${m.card.id}/respond`, false)}>Decline</button></div>)}
+            {m.card.type === "challenge" && ["invited", "playing"].includes(m.card.status) && !m.card.can_respond && (
+              <div className="actions"><button onClick={() => openDuel(m.card.id)}>Open duel</button></div>)}
+          </div>
+        ) : (
+          <div key={m.id} className={`msg ${m.mine ? "mine" : ""}`}>{m.body}</div>
+        ))}
+      </div>
+      {err && <div className="alert" role="alert">{err}</div>}
+      {compact && <div className="emojis">{EMOJI.map((e) => <button key={e} onClick={() => send(e)}>{e}</button>)}</div>}
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); const b = text.trim(); if (b) { setText(""); send(b); } }}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${name}…`} maxLength={300} aria-label="Message" />
+        <button className="primary" disabled={!text.trim()}>Send</button>
+      </form>
+    </div>
+  );
+}

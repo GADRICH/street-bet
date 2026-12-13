@@ -1,0 +1,19 @@
+[Unit]
+Description=Street Bet API (gunicorn)
+After=network.target
+
+[Service]
+User=streetbet
+Group=streetbet
+WorkingDirectory=/opt/streetbet/backend
+EnvironmentFile=/etc/streetbet.env
+ExecStart=/opt/streetbet/backend/venv/bin/gunicorn --workers 2 --threads 4 --bind 127.0.0.1:8000 --access-logfile - app:app
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/streetbet
+
+[Install]
+WantedBy=multi-user.target
