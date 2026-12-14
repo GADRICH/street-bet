@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { api, hasToken, onUnlock, setToken } from "./api.js";
 import { sfx } from "./sound.js";
 import Auth from "./Auth.jsx";
@@ -9,10 +9,13 @@ import Wallet from "./Wallet.jsx";
 import Trophies from "./Trophies.jsx";
 import Pvp from "./Pvp.jsx";
 import Upgrade from "./Upgrade.jsx";
+import Password from "./Password.jsx";
 import Icon, { TROPHY_ICON } from "./Icon.jsx";
 import AdSlot from "./AdSlot.jsx";
 import { Logo, SoundToggle, ThemeToggle, UserMenu } from "./Chrome.jsx";
 
+const Admin = lazy(() => import("./Admin.jsx"));  // players never download the dashboard
+const ADMIN_PAGE = /^\/admin\/?$/.test(window.location.pathname);
 const TABS = [["play", "Play"], ["friends", "Friends"], ["wallet", "Wallet"], ["trophies", "Trophies"], ["board", "Leaders"]];
 
 export default function App() {
@@ -20,6 +23,8 @@ export default function App() {
   const [tab, setTab] = useState("play");
   const [duelId, setDuelId] = useState(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
   const [toasts, setToasts] = useState([]);
   const [loading, setLoading] = useState(hasToken());
   const [theme, setTheme] = useState(() =>
@@ -29,11 +34,23 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("sb_theme", theme); }, [theme]);
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
-  const refresh = useCallback(() => api("GET", "/api/me").then(setMe).catch(() => {}), []);
   const notify = useCallback((text, icon = "info", kind = "") => {
     const id = Math.random();
     setToasts((t) => [...t, { id, text, icon, kind }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4800);
+  }, []);
+
+  const logout = useCallback(() => { setToken(null); setMe(null); setDuelId(null); setShowPassword(false); }, []);
+  // 401 means the session ended: expired, password changed or account suspended. Anything else is a passing glitch.
+  const refresh = useCallback(() => api("GET", "/api/me").then(setMe)
+    .catch((e) => { if (e.status === 401) { logout(); notify(e.message, "alert"); } }), [logout, notify]);
+
+  useEffect(() => {
+    document.documentElement.removeAttribute("data-boot");  // set in index.html to hide the static landing page from logged-in players
+    const load = () => api("GET", "/api/site").then((s) => setAnnouncement(s.announcement)).catch(() => {});
+    load();
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
   }, []);
 
   useEffect(() => onUnlock((list) => {
@@ -43,8 +60,8 @@ export default function App() {
 
   useEffect(() => {
     if (!hasToken()) return;
-    api("GET", "/api/me").then(setMe).catch(() => setToken(null)).finally(() => setLoading(false));
-  }, []);
+    refresh().finally(() => setLoading(false));
+  }, [refresh]);
   useEffect(() => {
     if (!me) return;
     const t = setInterval(refresh, 6000);
@@ -58,16 +75,22 @@ export default function App() {
     prev.current = b;
   }, [me]);
 
-  const logout = () => { setToken(null); setMe(null); setDuelId(null); };
   const openDuel = (id) => { setDuelId(id); setTab("play"); };
   const leaveDuel = () => { setDuelId(null); refresh(); };
 
+  const toastList = <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{typeof t.icon === "string" ? <Icon name={t.icon} /> : <Icon of={t.icon} />}<span>{t.text}</span></div>)}</div>;
+  const news = announcement && <div className="news" role="status">{announcement}</div>;
+
   if (loading) return <div className="center muted">Loading…</div>;
-  if (!me) return <Auth onAuthed={(d) => { setMe(d); setTab("play"); }} tools={<ThemeToggle theme={theme} onToggle={toggleTheme} />} />;
+  if (!me) return <>{news}<Auth onAuthed={(d) => { setMe(d); setTab("play"); }} tools={<ThemeToggle theme={theme} onToggle={toggleTheme} />} />{toastList}</>;
+  if (ADMIN_PAGE && me.user.is_admin) {
+    return <><Suspense fallback={<div className="center muted">Loading…</div>}><Admin me={me.user.username} notify={notify} theme={theme} toggleTheme={toggleTheme} /></Suspense>{toastList}</>;
+  }
   const user = me.user, social = me.badges.chat + me.badges.friends;
 
   return (
     <>
+      {news}
       <header className="top on-green">
         <div className="top-in">
           <Logo />
@@ -84,7 +107,7 @@ export default function App() {
             <button className="chip money" onClick={() => setTab("wallet")} title="Wallet">₦{user.wallet.toLocaleString()}</button>
             <SoundToggle />
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
-            <UserMenu user={user} onLogout={logout} onUpgrade={() => setShowUpgrade(true)} />
+            <UserMenu user={user} onLogout={logout} onUpgrade={() => setShowUpgrade(true)} onPassword={() => setShowPassword(true)} />
           </div>
         </div>
       </header>
@@ -108,7 +131,8 @@ export default function App() {
       </main>
       {showUpgrade && <Upgrade wallet={user.wallet} onClose={() => setShowUpgrade(false)}
         onDone={(d) => { setMe(d); setShowUpgrade(false); notify("Account created! Your money and trophies are saved.", "check"); }} />}
-      <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{typeof t.icon === "string" ? <Icon name={t.icon} /> : <Icon of={t.icon} />}<span>{t.text}</span></div>)}</div>
+      {showPassword && <Password onClose={() => setShowPassword(false)} onDone={() => { setShowPassword(false); notify("Password changed", "check"); }} />}
+      {toastList}
     </>
   );
 }

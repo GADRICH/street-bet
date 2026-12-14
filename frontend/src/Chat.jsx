@@ -16,6 +16,7 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
   const [text, setText] = useState("");
   const [action, setAction] = useState(null);
   const [amount, setAmount] = useState(500);
+  const [reason, setReason] = useState("");
   const [err, setErr] = useState("");
   const list = useRef(null);
   const sig = useRef("");
@@ -38,6 +39,7 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
       if (action === "gift") { await api("POST", "/api/transfer", { to: name, amount }); notify(`Sent ${naira(amount)} to ${name}`, "gift"); }
       if (action === "loan") { await api("POST", "/api/loans/friend", { to: name, amount }); notify(`Asked ${name} for ${naira(amount)}`, "loan"); }
       if (action === "duel") { const r = await api("POST", "/api/pvp", { friend: name, buyin: amount }); notify(`Challenge sent to ${name}`, "duel"); openDuel(r.id); }
+      if (action === "report") { await api("POST", "/api/reports", { username: name, reason }); setReason(""); notify("Report sent. An admin will look at it.", "check"); }
       setAction(null); load(); onRefresh();
     } catch (e) { setErr(e.message); }
   }
@@ -57,16 +59,17 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
             <button onClick={() => pick("gift")} className={action === "gift" ? "on" : ""}><Icon name="gift" size={15} /> Send money</button>
             <button onClick={() => pick("loan")} className={action === "loan" ? "on" : ""}><Icon name="loan" size={15} /> Ask loan</button>
             <button onClick={() => pick("duel")} className={action === "duel" ? "on" : ""}><Icon name="duel" size={15} /> Duel</button>
+            <button onClick={() => pick("report")} className={action === "report" ? "on" : ""}><Icon name="alert" size={15} /> Report</button>
           </div>
         </div>
       )}
       {action && (
         <div className="action-form">
-          {action === "duel"
-            ? <select value={amount} onChange={(e) => setAmount(+e.target.value)}>{BUYINS.map((b) => <option key={b} value={b}>Buy-in {naira(b)}</option>)}</select>
+          {action === "report" ? <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="What happened?" aria-label="What happened?" />
+            : action === "duel" ? <select value={amount} onChange={(e) => setAmount(+e.target.value)}>{BUYINS.map((b) => <option key={b} value={b}>Buy-in {naira(b)}</option>)}</select>
             : <input type="number" min={action === "loan" ? 100 : 50} step="50" value={amount} onChange={(e) => setAmount(+e.target.value)} aria-label="Amount" />}
-          <button className="primary" onClick={submitAction}>{action === "gift" ? "Send gift" : action === "loan" ? "Send request" : "Challenge"}</button>
-          <small className="muted">{action === "loan" ? "No interest. You repay from your Wallet." : action === "gift" ? "A gift. You can't take it back." : "Both of you pay the buy-in. Cash out your chips at the end."}</small>
+          <button className="primary" onClick={submitAction}>{action === "gift" ? "Send gift" : action === "loan" ? "Send request" : action === "report" ? "Send report" : "Challenge"}</button>
+          <small className="muted">{action === "report" ? "Admins will see your last 20 messages with this player." : action === "loan" ? "No interest. You repay from your Wallet." : action === "gift" ? "A gift. You can't take it back." : "Both of you pay the buy-in. Cash out your chips at the end."}</small>
         </div>
       )}
       <div className="msgs" ref={list}>

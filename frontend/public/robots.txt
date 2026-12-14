@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://9jastreetgame.online/sitemap.xml

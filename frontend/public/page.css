@@ -1,0 +1,11 @@
+/* Plain content pages: how-to-play.html and privacy.html */
+:root { color-scheme: light dark; --ink: light-dark(#08251a, #eefaf2); --muted: light-dark(#476b57, #93bda4); --line: light-dark(#c2dfcc, #23593d); --link: light-dark(#08794a, #35d488); }
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.65 "Bricolage Grotesque", system-ui, sans-serif; color: var(--ink); background: light-dark(#edf7f0, #062416); }
+header { background: #064a2c; } header div { max-width: 760px; margin: 0 auto; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+header a { color: #f2fcf6; font-weight: 800; text-decoration: none; } header a.play { background: #35d488; color: #03170c; padding: 8px 18px; border-radius: 12px; }
+main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; } main > * { max-width: 68ch; }
+h1, h2 { line-height: 1.15; letter-spacing: -0.025em; } h1 { font-size: clamp(2rem, 6vw, 2.8rem); margin: 0 0 0.4em; } h2 { margin: 2em 0 0.4em; font-size: 1.45rem; } h3 { margin: 1.4em 0 0.2em; font-size: 1.05rem; } h3 + p { margin-top: 0; }
+a { color: var(--link); } .muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+footer { border-top: 1px solid var(--line); text-align: center; padding: 24px 20px; color: var(--muted); font-size: 0.9rem; }

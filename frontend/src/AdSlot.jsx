@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-// Google AdSense. Set the VITE_ADSENSE_* values (see frontend/.env.example); without them nothing is rendered in production.
+// Google AdSense. Set the VITE_ADSENSE_* values (see frontend/.env.production); without them nothing is rendered in production.
 // Keep ads off the match and duel screens: Google bans ads next to controls people tap quickly.
 const CLIENT = import.meta.env.VITE_ADSENSE_CLIENT;
 const SLOTS = { landing: import.meta.env.VITE_ADSENSE_SLOT_LANDING, app: import.meta.env.VITE_ADSENSE_SLOT_APP };

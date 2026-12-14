@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build && node prerender.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.91.0",

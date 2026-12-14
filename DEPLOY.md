@@ -107,15 +107,36 @@ sudo systemctl start streetbet
 
 Changing `SECRET_KEY` logs every player out.
 
+## Admin dashboard
+
+The dashboard is at `/admin` (admins also get a link in the account menu). To make the first admin:
+
+1. Create a normal account on the site with a long, unique password.
+2. On the server, run this with your username:
+   ```
+   sudo -u streetbet env DB_PATH=/var/lib/streetbet/streetbet.db PYTHONDONTWRITEBYTECODE=1 /opt/streetbet/backend/venv/bin/python /opt/streetbet/backend/make_admin.py YOUR_USERNAME
+   ```
+
+Add `--remove` to take access away. After that, admins can promote other players from the dashboard.
+Every change is listed under **Activity**. Private chats are not shown unless a player sends a report.
+
+## Search engines
+
+- `npm run build` writes the landing page's HTML into `index.html`, so it can be read without JavaScript.
+- If the domain changes, update it in `frontend/index.html` and in `robots.txt`, `sitemap.xml`, `how-to-play.html` and `privacy.html` under `frontend/public/`.
+- Add the site to [Google Search Console](https://search.google.com/search-console) and submit `https://9jastreetgame.online/sitemap.xml`.
+- If payouts or rules change in `backend/app.py`, update `how-to-play.html` too.
+
 ## Google AdSense (optional)
 
-The site runs without ads until you add your IDs. Ad spaces are on the landing page, under the lobby, and on the Wallet, Trophies and Leaders tabs.
+The IDs live in `frontend/.env.production`. The publisher ID is set, so every build adds Google's script to the page and creates `/ads.txt`.
+Ad spaces stay hidden until the slot numbers are filled in. They are on the landing page, under the lobby, and on the Wallet, Trophies and Leaders tabs.
 There are none on the match, duel or chat screens, because Google bans ads next to buttons people tap quickly.
 
-1. On the server: `cp /opt/streetbet/frontend/.env.example /opt/streetbet/frontend/.env.production.local`
-2. Put your publisher ID (`ca-pub-...`) in `VITE_ADSENSE_CLIENT` and run `deploy.sh`. The build adds Google's script to the page and creates `/ads.txt`.
-3. In AdSense, add the site and request a review.
-4. Once approved, create two responsive display ad units. Put their slot numbers in `VITE_ADSENSE_SLOT_LANDING` and `VITE_ADSENSE_SLOT_APP`, then deploy again.
+1. Deploy, then check that `https://9jastreetgame.online/ads.txt` shows your publisher ID.
+2. In AdSense, add the site and request a review.
+3. Once approved, create two responsive display ad units.
+4. Put their slot numbers in `VITE_ADSENSE_SLOT_LANDING` and `VITE_ADSENSE_SLOT_APP`, push, and deploy again.
 5. In AdSense, leave **Auto ads** off so Google doesn't place ads over the game, and turn on the consent message under **Privacy & messaging** for visitors in Europe and the UK.
 
 The privacy page that AdSense requires is `frontend/public/privacy.html`. Read it and keep it accurate.

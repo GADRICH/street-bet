@@ -229,6 +229,9 @@ export default function Auth({ onAuthed, tools }) {
               </li>
             ))}
           </ol>
+          <p className="more">
+            <a href="/how-to-play.html">Read the full rules and payouts</a>
+          </p>
         </section>
 
         <section>
@@ -268,7 +271,8 @@ export default function Auth({ onAuthed, tools }) {
           can be bought or cashed out for real.
         </p>
         <p>
-          <Credit /> · <a href="/privacy.html">Privacy</a>
+          <a href="/how-to-play.html">How to play</a> ·{" "}
+          <a href="/privacy.html">Privacy</a> · <Credit />
         </p>
       </footer>
     </div>

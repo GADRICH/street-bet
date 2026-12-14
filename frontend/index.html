@@ -3,14 +3,53 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>STREET BET</title>
-    <meta name="description" content="Street Bet: pick a number, bet play-naira against Pidgin-talking AI rivals or duel your friends online. Play money only." />
+    <script>
+      // Before first paint: use the saved theme, and hide the static landing page from people who are logged in or opening /admin.
+      (function (d) {
+        try {
+          d.dataset.theme = localStorage.getItem("sb_theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+          if (localStorage.getItem("hol_token") || location.pathname !== "/") d.setAttribute("data-boot", "");
+        } catch (e) {}
+      })(document.documentElement);
+    </script>
+    <title>Street Bet: free number guessing game with play naira</title>
+    <meta name="description" content="Pick a number from 1 to 5, stake play naira and out-guess three Pidgin-talking AI rivals, or duel your friends online. Free, no download, play money only." />
+    <meta name="google-site-verification" content="oMCrR2ngNr2ifC1vfEqqRnoQEkJcto_kzzEOOfkZ-Qk" />
+    <link rel="canonical" href="https://9jastreetgame.online/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#064a2c" />
     <meta name="author" content="Richard Ozoeze" />
-    <meta property="og:title" content="STREET BET" />
-    <meta property="og:description" content="Out-guess the AI, duel your friends, earn trophies. Play money only. Built by Richard Ozoeze." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Street Bet" />
+    <meta property="og:url" content="https://9jastreetgame.online/" />
+    <meta property="og:title" content="Street Bet: free number guessing game with play naira" />
+    <meta property="og:description" content="Pick a number from 1 to 5, stake play naira and out-guess three Pidgin-talking AI rivals, or duel your friends online. Free, no download, play money only." />
+    <meta property="og:image" content="https://9jastreetgame.online/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Street Bet: Guess the number. Beat the street." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["WebApplication", "VideoGame"],
+        "name": "Street Bet",
+        "url": "https://9jastreetgame.online/",
+        "image": "https://9jastreetgame.online/share.png",
+        "description": "Pick a number from 1 to 5, stake play naira and out-guess three Pidgin-talking AI rivals, or duel your friends online. Free, no download, play money only.",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "gamePlatform": "Web browser",
+        "playMode": ["SinglePlayer", "MultiPlayer"],
+        "inLanguage": "en",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "NGN" },
+        "author": { "@type": "Person", "name": "Richard Ozoeze", "url": "https://github.com/GADRICH" }
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+  <body><div id="root"><!--landing--></div><script type="module" src="/src/main.jsx"></script></body>
 </html>

@@ -73,7 +73,7 @@ export function SoundToggle() {
   );
 }
 
-export function UserMenu({ user, onLogout, onUpgrade }) {
+export function UserMenu({ user, onLogout, onUpgrade, onPassword }) {
   const [open, setOpen] = useState(false);
   const [sure, setSure] = useState(false);
   const ref = useRef(null);
@@ -134,6 +134,22 @@ export function UserMenu({ user, onLogout, onUpgrade }) {
               }}
             >
               Save my progress
+            </button>
+          )}
+          {user.is_admin && (
+            <a className="btn" href="/admin">
+              Admin dashboard
+            </a>
+          )}
+          {!user.is_guest && (
+            <button
+              className="btn"
+              onClick={() => {
+                setOpen(false);
+                onPassword();
+              }}
+            >
+              Change password
             </button>
           )}
           {user.is_guest && !sure ? (

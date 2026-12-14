@@ -8,6 +8,7 @@ import re
 import secrets
 import sqlite3
 import string
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -17,6 +18,7 @@ from flask_cors import CORS
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import admin
 import lines
 
 DB_PATH = os.environ.get("DB_PATH") or os.path.join(os.path.dirname(__file__), "streetbet.db")
@@ -32,6 +34,8 @@ HIT_MULT, JUJU_MULT = 4, 2.5  # a 1-in-5 guess pays 4x (fair odds); Juju makes i
 LOSS_PENALTY, DRAW_BONUS, PVP_WIN, PVP_LOSS = 10, 5, 20, 10
 PURSE_PCT, BANK_RATE = 0.10, 0.20  # winner's purse is paid by the house; the bank charges 20% interest
 ONLINE_SECS, PVP_TURN_SECS = 45, 45
+PAUSED = "New games are paused for maintenance. Please try again soon."
+CORE = sys.modules[__name__]  # admin.py reuses the helpers in this file
 
 OPPONENTS = {
     "mama": {"name": "Mama Put", "level": 1, "win": 15, "blurb": "Plays safe and small. Warm heart, sharp ear."},
@@ -121,11 +125,16 @@ def init_db():
             deadline REAL, winner INTEGER, ra INTEGER NOT NULL DEFAULT 0, rb INTEGER NOT NULL DEFAULT 0);""")
         for table, col in [("matches", "event TEXT"), ("matches", "used TEXT NOT NULL DEFAULT '[]'"), ("matches", "buyin INTEGER NOT NULL DEFAULT 1000"),
                            ("users", f"wallet INTEGER NOT NULL DEFAULT {START_WALLET}"), ("users", "last_seen REAL"), ("users", "last_daily TEXT"),
-                           ("users", "daily_streak INTEGER NOT NULL DEFAULT 0"), ("users", "is_guest INTEGER NOT NULL DEFAULT 0"), ("users", "created REAL"), ("users", "msgs_sent INTEGER NOT NULL DEFAULT 0")]:
+                           ("users", "daily_streak INTEGER NOT NULL DEFAULT 0"), ("users", "is_guest INTEGER NOT NULL DEFAULT 0"), ("users", "created REAL"), ("users", "msgs_sent INTEGER NOT NULL DEFAULT 0"),
+                           ("users", "is_admin INTEGER NOT NULL DEFAULT 0"), ("users", "banned INTEGER NOT NULL DEFAULT 0"), ("users", "ban_reason TEXT"),
+                           ("users", "token_ver INTEGER NOT NULL DEFAULT 0")]:
             try:  # upgrade older databases in place
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {col}")
             except sqlite3.OperationalError:
                 pass
+        c.executescript(admin.SCHEMA)
+        # older versions didn't save a join date for full accounts: use their first history entry
+        c.execute("UPDATE users SET created=(SELECT MIN(ts) FROM tx WHERE user_id=users.id) WHERE created IS NULL")
 
 
 # ---- Helpers ---------------------------------------------------------------
@@ -169,7 +178,12 @@ def daily_info(u):
 def user_view(u):
     v = {k: u[k] for k in ("username", "rating", "matches", "wins", "win_streak", "best_streak", "best_chips", "wallet", "is_guest")}
     v["debt"] = debt_of(u["id"])
+    v["is_admin"] = bool(u["is_admin"])
     return v
+
+
+def suspended(u):
+    return f"This account is suspended. Reason: {u['ban_reason']}"
 
 
 def members_only():
@@ -210,7 +224,7 @@ def me_payload(uid, status=200, with_token=False):
         "daily": daily_info(u),
     }
     if with_token:
-        body["token"] = signer.dumps({"uid": uid})
+        body["token"] = signer.dumps({"uid": uid, "v": u["token_ver"]})
     return jsonify(body), status
 
 
@@ -221,7 +235,8 @@ def auth_required(fn):
         if not header.startswith("Bearer "):
             return error("Missing Authorization header. Log in first.", 401)
         try:
-            uid = signer.loads(header[7:], max_age=7 * 86400)["uid"]
+            token = signer.loads(header[7:], max_age=7 * 86400)
+            uid = token["uid"]
         except SignatureExpired:
             return error("Your session expired. Log in again.", 401)
         except BadSignature:
@@ -229,6 +244,10 @@ def auth_required(fn):
         user = q1("SELECT * FROM users WHERE id=?", uid)
         if not user:
             return error("Account not found.", 401)
+        if token.get("v", 0) != user["token_ver"]:  # the password changed since this login
+            return error("Your password was changed. Log in again.", 401)
+        if user["banned"]:
+            return error(suspended(user), 401)
         run("UPDATE users SET last_seen=? WHERE id=?", time.time(), uid)
         db().commit()
         g.user = user
@@ -306,8 +325,10 @@ def register():
         return error("Username must be 3 to 20 letters, numbers or underscores.", 422)
     if len(password) < 6:
         return error("Password must be at least 6 characters.", 422)
+    if not admin.settings(CORE)["registrations_open"]:
+        return error("New accounts are closed right now. Please check back later.", 403)
     try:
-        cur = run("INSERT INTO users (username, pw_hash, wallet) VALUES (?, ?, ?)", username, generate_password_hash(password), START_WALLET)
+        cur = run("INSERT INTO users (username, pw_hash, wallet, created) VALUES (?, ?, ?, ?)", username, generate_password_hash(password), START_WALLET, time.time())
         db().commit()
     except sqlite3.IntegrityError:  # UNIQUE constraint, case-insensitive
         return error("That username is taken. Try another.", 409)
@@ -322,7 +343,25 @@ def login():
     user = user_by_name(data.get("username"))
     if not user or not check_password_hash(user["pw_hash"], str(data.get("password", ""))):
         return error("Wrong username or password.", 401)
+    if user["banned"]:
+        return error(suspended(user), 403)
     return me_payload(user["id"], with_token=True)
+
+
+@app.post("/api/password")
+@auth_required
+def change_password():
+    """Logs out every other device and returns a fresh token for this one."""
+    if g.user["is_guest"]:
+        return error("Create an account first to set a password.", 403)
+    d = request.get_json(silent=True) or {}
+    if not check_password_hash(g.user["pw_hash"], str(d.get("current", ""))):
+        return error("Your current password is wrong.", 403)
+    if len(str(d.get("password", ""))) < 6:
+        return error("Password must be at least 6 characters.", 422)
+    run("UPDATE users SET pw_hash=?, token_ver=token_ver+1 WHERE id=?", generate_password_hash(str(d["password"])), g.user["id"])
+    db().commit()
+    return me_payload(g.user["id"], with_token=True)
 
 
 @app.get("/api/me")
@@ -350,6 +389,8 @@ def valid_credentials(username, password):
 
 @app.post("/api/guest")
 def guest():
+    if not admin.settings(CORE)["guests_open"]:
+        return error("Guest play is closed right now. Please create a free account.", 403)
     ip, now = request.remote_addr or "?", time.time()
     recent = [t for t in GUEST_HITS.get(ip, []) if now - t < 3600]
     if len(recent) >= GUEST_LIMIT:
@@ -454,6 +495,8 @@ def start_match():
     active = q1("SELECT * FROM matches WHERE user_id=? AND status='playing'", g.user["id"])
     if active:  # resume instead of starting a second match
         return jsonify(match_view(active))
+    if admin.settings(CORE)["paused"]:
+        return error(PAUSED, 503)
     if g.user["wallet"] < buyin:
         return error("Not enough money in your wallet. Claim your daily bonus or borrow from the bank or a friend.", 402)
     add_money(g.user["id"], -buyin, "buy-in", f"vs {OPPONENTS[opp]['name']}")
@@ -892,6 +935,8 @@ def pvp_challenge():
     buyin, uid = d.get("buyin"), g.user["id"]
     if buyin not in BUYINS:
         return error(f"buyin must be one of {BUYINS}.", 422)
+    if admin.settings(CORE)["paused"]:
+        return error(PAUSED, 503)
     if qv("SELECT COUNT(*) FROM pvp WHERE status IN ('invited','playing','settling') AND (a_id IN (?, ?) OR b_id IN (?, ?))", uid, f["id"], uid, f["id"]):
         return error("You or your friend already has a duel going.", 409)
     if g.user["wallet"] < buyin:
@@ -911,6 +956,8 @@ def pvp_respond(pid):
     if p["status"] != "invited":
         return error("This challenge is no longer open.", 409)
     if (request.get_json(silent=True) or {}).get("accept"):
+        if admin.settings(CORE)["paused"]:
+            return error(PAUSED, 503)
         if g.user["wallet"] < p["buyin"]:
             return error("Not enough money in your wallet for that buy-in.", 402)
         add_money(g.user["id"], -p["buyin"], "duel-buy-in", f"vs {name_of(p['a_id'])}")
@@ -983,16 +1030,17 @@ def pvp_leave(pid):
 def leaderboard():
     board = request.args.get("board", "rating")
     queries = {
-        "rating": "SELECT username, rating, wins, matches FROM users WHERE matches>0 AND is_guest=0 ORDER BY rating DESC, wins DESC LIMIT 10",
-        "bankroll": "SELECT username, best_chips, wins, matches FROM users WHERE matches>0 AND is_guest=0 ORDER BY best_chips DESC LIMIT 10",
+        "rating": "SELECT username, rating, wins, matches FROM users WHERE matches>0 AND is_guest=0 AND banned=0 ORDER BY rating DESC, wins DESC LIMIT 10",
+        "bankroll": "SELECT username, best_chips, wins, matches FROM users WHERE matches>0 AND is_guest=0 AND banned=0 ORDER BY best_chips DESC LIMIT 10",
         "richest": "SELECT username, wallet - COALESCE((SELECT SUM(owed) FROM loans WHERE borrower_id=users.id AND status='active'), 0) AS worth, wins, matches "
-                   "FROM users WHERE is_guest=0 ORDER BY worth DESC LIMIT 10",
+                   "FROM users WHERE is_guest=0 AND banned=0 ORDER BY worth DESC LIMIT 10",
     }
     if board not in queries:
         return error("board must be 'rating', 'bankroll' or 'richest'.", 422)
     return jsonify([{"rank": i + 1, **dict(r)} for i, r in enumerate(db().execute(queries[board]).fetchall())])
 
 
+admin.setup(app, CORE)
 init_db()
 if __name__ == "__main__":
     app.run(port=5000, debug=not PRODUCTION)
