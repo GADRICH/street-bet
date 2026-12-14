@@ -9,9 +9,11 @@ import Wallet from "./Wallet.jsx";
 import Trophies from "./Trophies.jsx";
 import Pvp from "./Pvp.jsx";
 import Upgrade from "./Upgrade.jsx";
-import { SoundToggle, ThemeToggle, UserMenu } from "./Chrome.jsx";
+import Icon, { TROPHY_ICON } from "./Icon.jsx";
+import AdSlot from "./AdSlot.jsx";
+import { Logo, SoundToggle, ThemeToggle, UserMenu } from "./Chrome.jsx";
 
-const TABS = [["play", "🎮", "Play"], ["friends", "👥", "Friends"], ["wallet", "💰", "Wallet"], ["trophies", "🏅", "Trophies"], ["board", "🏆", "Leaders"]];
+const TABS = [["play", "Play"], ["friends", "Friends"], ["wallet", "Wallet"], ["trophies", "Trophies"], ["board", "Leaders"]];
 
 export default function App() {
   const [me, setMe] = useState(null);
@@ -28,14 +30,14 @@ export default function App() {
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
   const refresh = useCallback(() => api("GET", "/api/me").then(setMe).catch(() => {}), []);
-  const notify = useCallback((text, kind = "info") => {
+  const notify = useCallback((text, icon = "info", kind = "") => {
     const id = Math.random();
-    setToasts((t) => [...t, { id, text, kind }]);
+    setToasts((t) => [...t, { id, text, icon, kind }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4800);
   }, []);
 
   useEffect(() => onUnlock((list) => {
-    list.forEach((a) => notify(`🏅 ${a.emoji} ${a.title} unlocked! +₦${a.reward.toLocaleString()}`, "gold"));
+    list.forEach((a) => notify(`${a.title} unlocked! +₦${a.reward.toLocaleString()}`, TROPHY_ICON[a.key] || "trophies", "award"));
     sfx("win"); refresh();
   }), [notify, refresh]);
 
@@ -51,8 +53,8 @@ export default function App() {
   useEffect(() => {  // gentle alerts when something new arrives
     if (!me) { prev.current = null; return; }
     const b = me.badges, p = prev.current;
-    if (p && b.chat > p.chat) notify("💬 New message");
-    if (p && b.friends > p.friends) notify("👥 New friend request or duel challenge");
+    if (p && b.chat > p.chat) notify("New message", "chat");
+    if (p && b.friends > p.friends) notify("New friend request or duel challenge", "friends");
     prev.current = b;
   }, [me]);
 
@@ -66,20 +68,20 @@ export default function App() {
 
   return (
     <>
-      <header className="top">
+      <header className="top on-green">
         <div className="top-in">
-          <div className="logo-mark"><span className="dot">5</span><span>STREET BET</span></div>
+          <Logo />
           <nav className="pills" aria-label="Main">
-            {TABS.map(([id, icon, label]) => (
+            {TABS.map(([id, label]) => (
               <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)} aria-label={label}>
-                <span>{icon}</span><span className="lbl">{label}</span>
+                <Icon name={id} /><span className="lbl">{label}</span>
                 {id === "friends" && social > 0 && <span className="badge">{social}</span>}
                 {id === "play" && me.pvp?.status === "playing" && <span className="badge dotty" />}
               </button>
             ))}
           </nav>
           <div className="tools">
-            <button className="chip gold" onClick={() => setTab("wallet")} title="Wallet">₦{user.wallet.toLocaleString()}</button>
+            <button className="chip money" onClick={() => setTab("wallet")} title="Wallet">₦{user.wallet.toLocaleString()}</button>
             <SoundToggle />
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <UserMenu user={user} onLogout={logout} onUpgrade={() => setShowUpgrade(true)} />
@@ -87,9 +89,9 @@ export default function App() {
         </div>
       </header>
       <main className="shell">
-        {user.is_guest && (
+        {Boolean(user.is_guest) && (
           <div className={`guestbar ${user.wins > 0 ? "hot" : ""}`}>
-            <span>{user.wins > 0 ? "🎉 You won! Save your progress:" : "👤 Playing as a guest."} keep your ₦{user.wallet.toLocaleString()} and trophies.</span>
+            <span><Icon name={user.wins > 0 ? "party" : "user"} /> {user.wins > 0 ? "You won! Create an account to" : "You're playing as a guest. Create an account to"} keep your ₦{user.wallet.toLocaleString()} and trophies.</span>
             <button className="primary" onClick={() => setShowUpgrade(true)}>Create account</button>
           </div>
         )}
@@ -97,15 +99,16 @@ export default function App() {
           ? <Pvp key={duelId} id={duelId} notify={notify} onExit={leaveDuel} onRefresh={refresh} openDuel={openDuel} />
           : <Game me={me} onStats={refresh} goto={setTab} openDuel={openDuel} />)}
         {tab === "friends" && (user.is_guest
-          ? <div className="empty">🔒 Friends, chat, gifts, loans from friends and duels need a free account.<br /><br /><button className="primary" onClick={() => setShowUpgrade(true)}>Create account</button></div>
+          ? <div className="empty"><Icon name="lock" size={28} /><br />Friends, chat, gifts, loans from friends and duels need a free account.<br /><br /><button className="primary" onClick={() => setShowUpgrade(true)}>Create account</button></div>
           : <Friends notify={notify} onRefresh={refresh} openDuel={openDuel} />)}
         {tab === "wallet" && <Wallet notify={notify} onRefresh={refresh} goto={setTab} />}
         {tab === "trophies" && <Trophies />}
         {tab === "board" && <Leaderboard me={user.username} />}
+        {["wallet", "trophies", "board"].includes(tab) && <AdSlot key={tab} place="app" />}
       </main>
       {showUpgrade && <Upgrade wallet={user.wallet} onClose={() => setShowUpgrade(false)}
-        onDone={(d) => { setMe(d); setShowUpgrade(false); notify("🎉 Account created! Your money and trophies are saved."); }} />}
-      <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}</div>
+        onDone={(d) => { setMe(d); setShowUpgrade(false); notify("Account created! Your money and trophies are saved.", "check"); }} />}
+      <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{typeof t.icon === "string" ? <Icon name={t.icon} /> : <Icon of={t.icon} />}<span>{t.text}</span></div>)}</div>
     </>
   );
 }

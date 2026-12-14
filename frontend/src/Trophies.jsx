@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import Icon, { TROPHY_ICON } from "./Icon.jsx";
 
 export default function Trophies() {
   const [list, setList] = useState(null);
@@ -14,7 +15,7 @@ export default function Trophies() {
       <div className="tgrid">
         {list.map((a) => (
           <div key={a.key} className={`trophy ${a.unlocked ? "on" : ""}`}>
-            <span className="ticon">{a.unlocked ? a.emoji : "🔒"}</span>
+            <span className="ticon">{a.unlocked ? <Icon of={TROPHY_ICON[a.key]} size={24} /> : <Icon name="lock" size={22} />}</span>
             <b>{a.title}</b>
             <small>{a.desc}</small>
             <span className="tag">{a.unlocked ? "Unlocked" : `+₦${a.reward.toLocaleString()}`}</span>

@@ -107,6 +107,19 @@ sudo systemctl start streetbet
 
 Changing `SECRET_KEY` logs every player out.
 
+## Google AdSense (optional)
+
+The site runs without ads until you add your IDs. Ad spaces are on the landing page, under the lobby, and on the Wallet, Trophies and Leaders tabs.
+There are none on the match, duel or chat screens, because Google bans ads next to buttons people tap quickly.
+
+1. On the server: `cp /opt/streetbet/frontend/.env.example /opt/streetbet/frontend/.env.production.local`
+2. Put your publisher ID (`ca-pub-...`) in `VITE_ADSENSE_CLIENT` and run `deploy.sh`. The build adds Google's script to the page and creates `/ads.txt`.
+3. In AdSense, add the site and request a review.
+4. Once approved, create two responsive display ad units. Put their slot numbers in `VITE_ADSENSE_SLOT_LANDING` and `VITE_ADSENSE_SLOT_APP`, then deploy again.
+5. In AdSense, leave **Auto ads** off so Google doesn't place ads over the game, and turn on the consent message under **Privacy & messaging** for visitors in Europe and the UK.
+
+The privacy page that AdSense requires is `frontend/public/privacy.html`. Read it and keep it accurate.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

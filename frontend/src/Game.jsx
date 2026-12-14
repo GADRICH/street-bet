@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
 import { sfx } from "./sound.js";
+import Icon, { EVENT_ICON } from "./Icon.jsx";
+import Portrait from "./Portrait.jsx";
+import AdSlot from "./AdSlot.jsx";
 
 const naira = (n) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString()}`;
 const signed = (n) => (n > 0 ? `+${naira(n)}` : naira(n));
-const GIST = [["tease", "😏 Tease"], ["beg", "🙏 Beg"], ["boast", "💪 Boast"], ["respect", "🤝 Respect"]];
+const GIST = [["tease", "Tease"], ["beg", "Beg"], ["boast", "Boast"], ["respect", "Respect"]];
 
 function useTypewriter(text) {
   const [out, setOut] = useState("");
@@ -20,7 +23,7 @@ function useTypewriter(text) {
 
 export function Confetti({ n = 36 }) {
   const bits = useMemo(() => Array.from({ length: n }, (_, i) => ({
-    l: Math.random() * 100, d: Math.random() * 0.6, c: ["var(--gold)", "var(--green)", "var(--red)", "var(--ink)"][i % 4],
+    l: Math.random() * 100, d: Math.random() * 0.6, c: ["var(--accent)", "var(--green)", "var(--ball)", "var(--ink)"][i % 4],
   })), [n]);
   return <div className="confetti" aria-hidden="true">{bits.map((b, i) => <i key={i} style={{ left: `${b.l}%`, background: b.c, animationDelay: `${b.d}s` }} />)}</div>;
 }
@@ -38,7 +41,7 @@ function Lobby({ me, onStart, onResume, onCashout, onOpenDuel, goto, busy, error
       <h1>Pick your rival</h1>
       {me.pvp && (
         <div className="resume">
-          <p>⚔️ Duel with <b>{me.pvp.opponent}</b> {me.pvp.status === "invited" ? "(waiting for an answer)" : "is in progress"}.</p>
+          <p><Icon name="duel" /> Duel with <b>{me.pvp.opponent}</b> {me.pvp.status === "invited" ? "(waiting for an answer)" : "is in progress"}.</p>
           <button className="primary" onClick={() => onOpenDuel(me.pvp.id)}>Open duel</button>
         </div>
       )}
@@ -49,7 +52,7 @@ function Lobby({ me, onStart, onResume, onCashout, onOpenDuel, goto, busy, error
         </div>
       ) : wallet < 500 ? (
         <div className="resume broke">
-          <p>💸 You're broke! You need at least ₦500 to sit at a table.</p>
+          <p><Icon name="alert" /> You're broke! You need at least ₦500 to sit at a table.</p>
           <button className="primary" onClick={() => goto("wallet")}>Get money: daily bonus, bank or a friend</button>
         </div>
       ) : (
@@ -60,10 +63,10 @@ function Lobby({ me, onStart, onResume, onCashout, onOpenDuel, goto, busy, error
           <div className="opps">
             {opps.map((o) => (
               <button key={o.key} className="opp" disabled={busy} onClick={() => onStart(o.key, buyin)}>
-                <span className="emoji">{o.emoji}</span>
+                <Portrait who={o.key} size={88} />
                 <strong>{o.name}</strong>
                 <p>{o.blurb}</p>
-                <span className="tag">{"🔥".repeat(o.level)} Win = +{o.win} rating</span>
+                <span className="tag"><span className="level" role="img" aria-label={`Difficulty ${o.level} of 3`}>{[1, 2, 3].map((n) => <i key={n} className={n <= o.level ? "on" : ""} />)}</span> Win = +{o.win} rating</span>
               </button>
             ))}
           </div>
@@ -74,10 +77,11 @@ function Lobby({ me, onStart, onResume, onCashout, onOpenDuel, goto, busy, error
         <li><b>1.</b> Your buy-in leaves your wallet and becomes your bankroll. The rival matches it.</li>
         <li><b>2.</b> Pick a number from 1 to 5 and stake chips. Hit it and win <b>4×</b>. Miss and you lose the stake.</li>
         <li><b>3.</b> After 5 rounds you <b>cash out</b> your chips into your wallet. Win the match for a 10% purse. Cash out early any time.</li>
-        <li><b>4.</b> Once per match: <b>🔮 Juju</b> crosses out 2 wrong numbers, <b>🛡️ Shield</b> saves you if you miss.</li>
-        <li><b>5.</b> Twists: <b>🎰 Jackpot</b>, <b>🎉 Owambe</b>, <b>💡 NEPA</b>. Challenge a friend to a duel from the Friends tab.</li>
+        <li><b>4.</b> Once per match: <b>Juju</b> crosses out 2 wrong numbers, <b>Shield</b> saves you if you miss.</li>
+        <li><b>5.</b> Twists: <b>Jackpot</b> pays more, <b>Owambe</b> adds a 10% bonus, <b>NEPA</b> hides the rival's stake. Challenge a friend to a duel from the Friends tab.</li>
       </ul>
       <p className="fine">Play money only. No real betting.</p>
+      <AdSlot place="app" />
     </div>
   );
 }
@@ -161,8 +165,8 @@ function Match({ initial, onExit, onStats, onRematch }) {
     catch (e) { setError(e.message); }
   }
 
-  const bank = (who, amount, emoji, me) => (
-    <div className={`bank ${me ? "me" : ""}`}><span className="who">{emoji} {who}</span><b>{naira(amount)}</b></div>
+  const bank = (who, amount, icon, me) => (
+    <div className={`bank ${me ? "me" : ""}`}><span className="who">{icon} {who}</span><b>{naira(amount)}</b></div>
   );
   const quick = [...new Set([0.1, 0.25, 0.5].map((p) => Math.round((match.buyin * p) / match.min_stake) * match.min_stake))].filter((q) => q >= match.min_stake && q < match.chips);
 
@@ -172,7 +176,7 @@ function Match({ initial, onExit, onStats, onRematch }) {
       {phase === "final" && match.status === "won" && <Confetti n={70} />}
 
       <div className="topbar">
-        <button className="link" onClick={onExit}>← Lobby</button>
+        <button className="link" onClick={onExit}><Icon name="back" size={16} /> Lobby</button>
         <div className="pips" aria-label="Round progress">
           {Array.from({ length: cur.rounds }, (_, i) => {
             const l = cur.log[i];
@@ -183,18 +187,18 @@ function Match({ initial, onExit, onStats, onRematch }) {
       </div>
 
       <div className="scores">
-        {bank("YOU", cur.chips, "🧑🏾", true)}
+        {bank("YOU", cur.chips, <Icon name="user" size={16} />, true)}
         <div className="vs">VS</div>
-        {bank(opp.name, cur.ai_chips, opp.emoji, false)}
+        {bank(opp.name, cur.ai_chips, <Portrait who={opp.key} size={24} />, false)}
       </div>
       <div className="tug" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
 
       {match.event && phase === "bet" && (
-        <div className="event"><span>{match.event.emoji}</span><div><b>{match.event.title}</b><small>{match.event.desc}</small></div></div>
+        <div className="event"><span><Icon of={EVENT_ICON[match.event.key]} size={26} /></span><div><b>{match.event.title}</b><small>{match.event.desc}</small></div></div>
       )}
 
       <div className="bubble">
-        <span className="avatar">{opp.emoji}</span>
+        <Portrait who={opp.key} size={60} />
         <p>{typed}<b className="caret" /></p>
         {phase === "bet" && <span className="aibet">betting {match.ai_stake == null ? "₦???" : naira(match.ai_stake)}</span>}
       </div>
@@ -202,7 +206,7 @@ function Match({ initial, onExit, onStats, onRematch }) {
       {phase === "bet" && (
         <div className="gist">
           <span>Gist the rival:</span>
-          {GIST.map(([k, label]) => <button key={k} onClick={() => gist(k)} disabled={busy}>{label}</button>)}
+          {GIST.map(([k, label]) => <button key={k} onClick={() => gist(k)} disabled={busy}><Icon name={k} size={15} /> {label}</button>)}
         </div>
       )}
 
@@ -212,7 +216,7 @@ function Match({ initial, onExit, onStats, onRematch }) {
           <div className="balls">
             {[1, 2, 3, 4, 5].map((n) => {
               const out = match.eliminated.includes(n);
-              return <button key={n} disabled={out} className={`ball ${pick === n ? "sel" : ""} ${out ? "out" : ""}`} onClick={() => { setPick(n); sfx("click"); }}>{out ? "✕" : n}</button>;
+              return <button key={n} disabled={out} className={`ball ${pick === n ? "sel" : ""} ${out ? "out" : ""}`} onClick={() => { setPick(n); sfx("click"); }}>{out ? <Icon name="close" size={24} /> : n}</button>;
             })}
           </div>
           <div className="stake">
@@ -226,10 +230,10 @@ function Match({ initial, onExit, onStats, onRematch }) {
           </div>
           <div className="powers">
             <button className="power" onClick={useJuju} disabled={match.juju_left < 1 || match.juju_active}>
-              🔮 Juju <small>{match.juju_active ? "active: cheaper odds, lower payout" : match.juju_left ? "cross out 2 wrong numbers" : "used"}</small>
+              <span><Icon name="juju" /> Juju</span> <small>{match.juju_active ? "active: cheaper odds, lower payout" : match.juju_left ? "cross out 2 wrong numbers" : "used"}</small>
             </button>
             <button className={`power ${shield ? "on" : ""}`} onClick={() => setShield(!shield)} disabled={match.shield_left < 1}>
-              🛡️ Shield <small>{match.shield_left < 1 ? "used" : shield ? "armed: lose nothing on a miss" : "tap to arm"}</small>
+              <span><Icon name="shield" /> Shield</span> <small>{match.shield_left < 1 ? "used" : shield ? "armed: lose nothing on a miss" : "tap to arm"}</small>
             </button>
           </div>
           {error && <div className="alert" role="alert">{error}</div>}
@@ -252,7 +256,7 @@ function Match({ initial, onExit, onStats, onRematch }) {
                 <b>{result.shielded ? "Shield saved you! ₦0" : signed(result.delta)}</b>
                 <span>{opp.name}: {signed(result.ai_delta)}</span>
               </div>
-              <button className="primary big" onClick={next}>{pending.status === "playing" ? "Next round →" : "See final result"}</button>
+              <button className="primary big" onClick={next}>{pending.status === "playing" ? <>Next round <Icon name="next" /></> : "See final result"}</button>
             </>
           )}
         </div>

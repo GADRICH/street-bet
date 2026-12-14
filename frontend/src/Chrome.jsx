@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Icon from "./Icon.jsx";
 import { setSound, soundOn } from "./sound.js";
 
 export const AUTHOR = {
@@ -6,6 +7,13 @@ export const AUTHOR = {
   github: "https://github.com/GADRICH",
   linkedin: "https://www.linkedin.com/in/richard-ozoeze",
 };
+
+export const Logo = () => (
+  <div className="logo-mark">
+    <span className="mark">5</span>
+    <span>Street Bet</span>
+  </div>
+);
 
 export function Credit() {
   return (
@@ -42,7 +50,7 @@ export function ThemeToggle({ theme, onToggle }) {
       aria-label={`Switch to ${to} mode`}
       title={`Switch to ${to} mode`}
     >
-      {theme === "dark" ? "☀️" : "🌙"}
+      <Icon name={theme === "dark" ? "sun" : "moon"} />
     </button>
   );
 }
@@ -60,7 +68,7 @@ export function SoundToggle() {
         setOn(!on);
       }}
     >
-      {on ? "🔊" : "🔇"}
+      <Icon name={on ? "soundOn" : "soundOff"} />
     </button>
   );
 }
@@ -117,7 +125,7 @@ export function UserMenu({ user, onLogout, onUpgrade }) {
               <dd>{user.best_streak}</dd>
             </div>
           </dl>
-          {user.is_guest && (
+          {Boolean(user.is_guest) && (
             <button
               className="primary small-btn"
               onClick={() => {
@@ -139,6 +147,8 @@ export function UserMenu({ user, onLogout, onUpgrade }) {
           )}
           <div className="about">
             <Credit />
+            <br />
+            <a href="/privacy.html">Privacy</a>
           </div>
         </div>
       )}

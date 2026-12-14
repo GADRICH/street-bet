@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import { sfx } from "./sound.js";
+import Icon from "./Icon.jsx";
 import ChatBox from "./Chat.jsx";
 import { Confetti } from "./Game.jsx";
 
@@ -46,7 +47,7 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
   if (v.status === "invited") {
     return (
       <div className="final">
-        <h2>⚔️ Waiting for {v.opp.name}…</h2>
+        <h2>Waiting for {v.opp.name}…</h2>
         <p className="muted">{naira(v.buyin)} buy-in. They'll see your challenge in chat. Your money is held until they answer.</p>
         <div className="actions"><button onClick={onExit}>Back</button>{v.host && <button onClick={async () => { await call("cancel", null, () => {}); onExit(); }}>Cancel challenge</button>}</div>
       </div>
@@ -59,14 +60,14 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
       {last && v.status === "playing" && last.me.delta > 0 && <Confetti key={last.round} n={24} />}
       {r?.winner === "me" && <Confetti n={70} />}
       <div className="topbar">
-        <button className="link" onClick={onExit}>← Back</button>
+        <button className="link" onClick={onExit}><Icon name="back" size={16} /> Back</button>
         <div className="pips">{Array.from({ length: v.rounds }, (_, i) => { const l = v.log[i]; return <i key={i} className={l ? (l.me.delta > 0 ? "w" : "l") : i === v.round - 1 && v.status === "playing" ? "now" : ""} />; })}</div>
         <span className="rnd">Duel · Round {Math.min(v.round, v.rounds)}/{v.rounds} · {naira(v.buyin)}</span>
       </div>
       <div className="scores">
-        <div className="bank me"><span className="who">🧑🏾 YOU {v.me.locked && v.status === "playing" ? "✓ locked" : ""}</span><b>{naira(v.me.chips)}</b></div>
+        <div className="bank me"><span className="who"><Icon name="user" size={16} /> YOU {v.me.locked && v.status === "playing" ? <><Icon name="check" size={14} /> locked</> : ""}</span><b>{naira(v.me.chips)}</b></div>
         <div className="vs">VS</div>
-        <div className="bank"><span className="who">🎮 {v.opp.name} {v.opp.locked && v.status === "playing" ? "✓ locked" : ""}</span><b>{naira(v.opp.chips)}</b></div>
+        <div className="bank"><span className="who"><Icon name="duel" size={16} /> {v.opp.name} {v.opp.locked && v.status === "playing" ? <><Icon name="check" size={14} /> locked</> : ""}</span><b>{naira(v.opp.chips)}</b></div>
       </div>
       <div className="tug"><span style={{ width: `${Math.round((v.me.chips / Math.max(1, v.me.chips + v.opp.chips)) * 100)}%` }} /></div>
 

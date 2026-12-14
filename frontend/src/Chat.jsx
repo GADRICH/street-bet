@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import { sfx } from "./sound.js";
+import Icon from "./Icon.jsx";
 
 const naira = (n) => `₦${n.toLocaleString()}`;
 const BUYINS = [500, 1000, 2500, 5000];
-const EMOJI = ["😂", "🔥", "😱", "👏", "🤝"];
+const QUICK = ["Nice one!", "Omo!", "Too easy", "Well played"];
+// Cards and system notes saved by older versions start with an emoji.
+const plain = (s) => s.replace(/^[^\p{L}\p{N}₦]+/u, "");
 const STATUS = { requested: "waiting", active: "approved", declined: "declined", paid: "repaid", invited: "waiting", playing: "in progress", done: "finished", cancelled: "cancelled" };
 
 export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, compact }) {
@@ -32,9 +35,9 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
   async function submitAction() {
     setErr("");
     try {
-      if (action === "gift") { await api("POST", "/api/transfer", { to: name, amount }); notify(`🎁 Sent ${naira(amount)} to ${name}`); }
-      if (action === "loan") { await api("POST", "/api/loans/friend", { to: name, amount }); notify(`Asked ${name} for ${naira(amount)}`); }
-      if (action === "duel") { const r = await api("POST", "/api/pvp", { friend: name, buyin: amount }); notify(`⚔️ Challenge sent to ${name}`); openDuel(r.id); }
+      if (action === "gift") { await api("POST", "/api/transfer", { to: name, amount }); notify(`Sent ${naira(amount)} to ${name}`, "gift"); }
+      if (action === "loan") { await api("POST", "/api/loans/friend", { to: name, amount }); notify(`Asked ${name} for ${naira(amount)}`, "loan"); }
+      if (action === "duel") { const r = await api("POST", "/api/pvp", { friend: name, buyin: amount }); notify(`Challenge sent to ${name}`, "duel"); openDuel(r.id); }
       setAction(null); load(); onRefresh();
     } catch (e) { setErr(e.message); }
   }
@@ -48,12 +51,12 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
     <div className={`chat ${compact ? "compact" : ""}`}>
       {!compact && (
         <div className="chat-head">
-          <button className="link back" onClick={onBack}>← Friends</button>
+          <button className="link back" onClick={onBack}><Icon name="back" size={16} /> Friends</button>
           <i className={`dot ${friend.online ? "on" : ""}`} /><b>{name}</b><small>{friend.online ? "online" : "offline"}</small>
           <div className="chat-actions">
-            <button onClick={() => pick("gift")} className={action === "gift" ? "on" : ""}>🎁 Send money</button>
-            <button onClick={() => pick("loan")} className={action === "loan" ? "on" : ""}>🤝 Ask loan</button>
-            <button onClick={() => pick("duel")} className={action === "duel" ? "on" : ""}>⚔️ Duel</button>
+            <button onClick={() => pick("gift")} className={action === "gift" ? "on" : ""}><Icon name="gift" size={15} /> Send money</button>
+            <button onClick={() => pick("loan")} className={action === "loan" ? "on" : ""}><Icon name="loan" size={15} /> Ask loan</button>
+            <button onClick={() => pick("duel")} className={action === "duel" ? "on" : ""}><Icon name="duel" size={15} /> Duel</button>
           </div>
         </div>
       )}
@@ -67,15 +70,15 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
         </div>
       )}
       <div className="msgs" ref={list}>
-        {!msgs.length && <p className="muted center">Say hi to {name} 👋</p>}
+        {!msgs.length && <p className="muted center">Say hi to {name}</p>}
         {msgs.map((m) => m.kind === "system" ? (
-          <div key={m.id} className="sys">{m.mine ? "You" : name}: {m.body}</div>
+          <div key={m.id} className="sys">{m.mine ? "You" : name}: {plain(m.body)}</div>
         ) : m.card ? (
           <div key={m.id} className={`mcard ${m.mine ? "mine" : ""}`}>
-            <p>{m.mine ? "You: " : `${name}: `}{m.body}</p>
+            <p>{m.mine ? "You: " : `${name}: `}{plain(m.body)}</p>
             <span className={`pill ${m.card.status}`}>{STATUS[m.card.status] || m.card.status}</span>
             {m.card.can_respond && m.card.type === "loan" && (
-              <div className="actions"><button className="primary" onClick={() => reply(`/api/loans/${m.card.id}/respond`, true, () => notify("Loan sent 🤝"))}>Lend {naira(m.card.amount)}</button>
+              <div className="actions"><button className="primary" onClick={() => reply(`/api/loans/${m.card.id}/respond`, true, () => notify("Loan sent", "loan"))}>Lend {naira(m.card.amount)}</button>
                 <button onClick={() => reply(`/api/loans/${m.card.id}/respond`, false)}>Decline</button></div>)}
             {m.card.can_respond && m.card.type === "challenge" && (
               <div className="actions"><button className="primary" onClick={() => reply(`/api/pvp/${m.card.id}/respond`, true, () => openDuel(m.card.id))}>Accept {naira(m.card.buyin)} duel</button>
@@ -88,7 +91,7 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
         ))}
       </div>
       {err && <div className="alert" role="alert">{err}</div>}
-      {compact && <div className="emojis">{EMOJI.map((e) => <button key={e} onClick={() => send(e)}>{e}</button>)}</div>}
+      {compact && <div className="quick">{QUICK.map((e) => <button key={e} onClick={() => send(e)}>{e}</button>)}</div>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); const b = text.trim(); if (b) { setText(""); send(b); } }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${name}…`} maxLength={300} aria-label="Message" />
         <button className="primary" disabled={!text.trim()}>Send</button>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import Icon from "./Icon.jsx";
 import ChatBox from "./Chat.jsx";
 
 export default function Friends({ notify, onRefresh, openDuel }) {
@@ -55,7 +56,7 @@ export default function Friends({ notify, onRefresh, openDuel }) {
           {data.friends.map((f) => (
             <li key={f.username}>
               <button className={sel === f.username ? "on" : ""} onClick={() => setSel(f.username)}>
-                <i className={`dot ${f.online ? "on" : ""}`} /><b>{f.username}</b><small>⭐ {f.rating}</small>
+                <i className={`dot ${f.online ? "on" : ""}`} /><b>{f.username}</b><small><Icon name="star" size={13} /> {f.rating}</small>
                 {f.unread > 0 && <span className="badge">{f.unread}</span>}
               </button>
             </li>

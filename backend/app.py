@@ -34,36 +34,36 @@ PURSE_PCT, BANK_RATE = 0.10, 0.20  # winner's purse is paid by the house; the ba
 ONLINE_SECS, PVP_TURN_SECS = 45, 45
 
 OPPONENTS = {
-    "mama": {"name": "Mama Put", "emoji": "👩🏾‍🍳", "level": 1, "win": 15, "blurb": "Plays safe and small. Warm heart, sharp ear."},
-    "area": {"name": "Area Boy", "emoji": "😎", "level": 2, "win": 25, "blurb": "Wild stakes and a big mouth. Anything can happen."},
-    "chairman": {"name": "Oga Chairman", "emoji": "🕴🏾", "level": 3, "win": 40, "blurb": "Reads the scoreboard. Gambles when behind, hides when ahead."},
+    "mama": {"name": "Mama Put", "level": 1, "win": 15, "blurb": "Plays safe and small. Warm heart, sharp ear."},
+    "area": {"name": "Area Boy", "level": 2, "win": 25, "blurb": "Wild stakes and a big mouth. Anything can happen."},
+    "chairman": {"name": "Oga Chairman", "level": 3, "win": 40, "blurb": "Reads the scoreboard. Gambles when behind, hides when ahead."},
 }
 EVENTS = {
-    "jackpot": {"title": "Jackpot Round", "emoji": "🎰", "desc": "Every hit pays one extra multiple this round."},
-    "owambe": {"title": "Owambe Time", "emoji": "🎉", "desc": "Everybody gets a 10% party bonus on their bankroll."},
-    "nepa": {"title": "NEPA Don Take Light", "emoji": "💡", "desc": "The rival's stake is hidden this round."},
+    "jackpot": {"title": "Jackpot Round", "desc": "Every hit pays one extra multiple this round."},
+    "owambe": {"title": "Owambe Time", "desc": "Everybody gets a 10% party bonus on their bankroll."},
+    "nepa": {"title": "NEPA Don Take Light", "desc": "The rival's stake is hidden this round."},
 }
-ACHIEVEMENTS = [  # key, emoji, title, description, wallet reward
-    ("first_bet", "🎲", "First Bet", "Finish your first match.", 200),
-    ("winner", "🏆", "Winner Winner", "Win a match.", 300),
-    ("hat_trick", "🎩", "Hat-trick", "Win 3 matches in a row.", 500),
-    ("sharp", "🎯", "Sharp Shooter", "Hit the number 3 times in one match.", 500),
-    ("all_in", "🔥", "All-In Hero", "Hit the number on an all-in bet.", 500),
-    ("giant_killer", "🕴🏾", "Giant Killer", "Beat Oga Chairman.", 600),
-    ("juju", "🔮", "Juju Master", "Hit the number with Juju active.", 300),
-    ("shield", "🛡️", "Safe Hands", "Get saved by your Shield.", 200),
-    ("comeback", "💪", "Comeback King", "Win a match after trailing.", 500),
-    ("moneybags", "💰", "Moneybags", "Hold ₦10,000 in your wallet.", 500),
-    ("dangote", "🏦", "Dangote Jr.", "Hold ₦50,000 in your wallet.", 2000),
-    ("friend", "🤝", "Social Butterfly", "Make your first friend.", 200),
-    ("gossip", "💬", "Gossip", "Send 10 messages.", 200),
-    ("samaritan", "🎁", "Good Samaritan", "Send money to a friend.", 200),
-    ("lender", "🧾", "Generous Lender", "Lend money to a friend.", 300),
-    ("debt_free", "🧹", "Debt Free", "Fully repay a loan.", 300),
-    ("banked", "🏧", "Bank Customer", "Take a bank loan.", 100),
-    ("duel", "🥊", "Head to Head", "Finish a match against a friend.", 300),
-    ("duelist", "👑", "Friend Slayer", "Beat a friend online.", 500),
-    ("regular", "📅", "Regular", "Claim the daily bonus 3 days running.", 300),
+ACHIEVEMENTS = [  # key, title, description, wallet reward
+    ("first_bet", "First Bet", "Finish your first match.", 200),
+    ("winner", "Winner Winner", "Win a match.", 300),
+    ("hat_trick", "Hat-trick", "Win 3 matches in a row.", 500),
+    ("sharp", "Sharp Shooter", "Hit the number 3 times in one match.", 500),
+    ("all_in", "All-In Hero", "Hit the number on an all-in bet.", 500),
+    ("giant_killer", "Giant Killer", "Beat Oga Chairman.", 600),
+    ("juju", "Juju Master", "Hit the number with Juju active.", 300),
+    ("shield", "Safe Hands", "Get saved by your Shield.", 200),
+    ("comeback", "Comeback King", "Win a match after trailing.", 500),
+    ("moneybags", "Moneybags", "Hold ₦10,000 in your wallet.", 500),
+    ("dangote", "Dangote Jr.", "Hold ₦50,000 in your wallet.", 2000),
+    ("friend", "Social Butterfly", "Make your first friend.", 200),
+    ("gossip", "Gossip", "Send 10 messages.", 200),
+    ("samaritan", "Good Samaritan", "Send money to a friend.", 200),
+    ("lender", "Generous Lender", "Lend money to a friend.", 300),
+    ("debt_free", "Debt Free", "Fully repay a loan.", 300),
+    ("banked", "Bank Customer", "Take a bank loan.", 100),
+    ("duel", "Head to Head", "Finish a match against a friend.", 300),
+    ("duelist", "Friend Slayer", "Beat a friend online.", 500),
+    ("regular", "Regular", "Claim the daily bonus 3 days running.", 300),
 ]
 
 app = Flask(__name__)
@@ -260,11 +260,11 @@ def check_achievements(uid):
         "regular": u["daily_streak"] >= 3,
     }
     new = []
-    for key, emoji, title, _desc, reward in ACHIEVEMENTS:
+    for key, title, _desc, reward in ACHIEVEMENTS:
         if earned.get(key) and key not in have:
             run("INSERT INTO achievements (user_id, key, ts) VALUES (?, ?, ?)", uid, key, time.time())
             add_money(uid, reward, "achievement", title)
-            new.append({"key": key, "emoji": emoji, "title": title, "reward": reward})
+            new.append({"key": key, "title": title, "reward": reward})
     return new
 
 
@@ -396,7 +396,7 @@ def match_view(m):
     o = OPPONENTS[m["opponent"]]
     over = m["status"] != "playing"
     return {
-        "id": m["id"], "opponent": {"key": m["opponent"], "name": o["name"], "emoji": o["emoji"]},
+        "id": m["id"], "opponent": {"key": m["opponent"], "name": o["name"]},
         "round": min(m["round"], ROUNDS), "rounds": ROUNDS, "chips": m["chips"], "ai_chips": m["ai_chips"],
         "ai_stake": None if over or m["event"] == "nepa" else m["ai_stake"], "status": m["status"],
         "event": {"key": m["event"], **EVENTS[m["event"]]} if m["event"] else None,
@@ -731,7 +731,7 @@ def transfer():
         return error("You don't have that much in your wallet.", 402)
     add_money(uid, -amount, "gift-sent", f"to {f['username']}")
     add_money(f["id"], amount, "gift-received", f"from {g.user['username']}")
-    post(uid, f["id"], f"🎁 sent a gift of ₦{amount:,}", "system")
+    post(uid, f["id"], f"sent a gift of ₦{amount:,}", "system")
     return done({"ok": True}, uid)
 
 
@@ -765,7 +765,7 @@ def friend_loan():
     if qv("SELECT COUNT(*) FROM loans WHERE lender_id=? AND borrower_id=? AND status='requested'", f["id"], uid):
         return error("You already have a pending request with this friend.", 409)
     cur = run("INSERT INTO loans (lender_id, borrower_id, principal, owed, status, ts) VALUES (?, ?, ?, ?, 'requested', ?)", f["id"], uid, amount, amount, time.time())
-    post(uid, f["id"], f"🤝 asks to borrow ₦{amount:,} (no interest)", "loan", cur.lastrowid)
+    post(uid, f["id"], f"asks to borrow ₦{amount:,} (no interest)", "loan", cur.lastrowid)
     return done({"id": cur.lastrowid}, uid, 201)
 
 
@@ -783,10 +783,10 @@ def respond_loan(lid):
         add_money(l["lender_id"], -l["principal"], "loan-given", f"to {name_of(l['borrower_id'])}")
         add_money(l["borrower_id"], l["principal"], "loan-received", f"from {g.user['username']}")
         run("UPDATE loans SET status='active' WHERE id=?", lid)
-        post(l["lender_id"], l["borrower_id"], f"✅ approved the ₦{l['principal']:,} loan. Repay when you can.", "system")
+        post(l["lender_id"], l["borrower_id"], f"approved the ₦{l['principal']:,} loan. Repay when you can.", "system")
     else:
         run("UPDATE loans SET status='declined' WHERE id=?", lid)
-        post(l["lender_id"], l["borrower_id"], "❌ declined the loan request.", "system")
+        post(l["lender_id"], l["borrower_id"], "declined the loan request.", "system")
     return done({"ok": True}, g.user["id"])
 
 
@@ -804,7 +804,7 @@ def repay_loan(lid):
     add_money(g.user["id"], -amount, "repayment", "Street Bank" if l["lender_id"] is None else f"to {name_of(l['lender_id'])}")
     if l["lender_id"]:
         add_money(l["lender_id"], amount, "loan-repaid", f"from {g.user['username']}")
-        post(g.user["id"], l["lender_id"], f"💸 repaid ₦{amount:,}", "system")
+        post(g.user["id"], l["lender_id"], f"repaid ₦{amount:,}", "system")
     left = l["owed"] - amount
     run("UPDATE loans SET owed=?, status=? WHERE id=?", left, "paid" if left == 0 else "active", lid)
     return done({"owed": left}, g.user["id"])
@@ -814,7 +814,7 @@ def repay_loan(lid):
 @auth_required
 def achievements():
     got = {r["key"]: r["ts"] for r in qa("SELECT key, ts FROM achievements WHERE user_id=?", g.user["id"])}
-    return jsonify([{"key": k, "emoji": e, "title": t, "desc": d, "reward": r, "unlocked": k in got, "ts": got.get(k)} for k, e, t, d, r in ACHIEVEMENTS])
+    return jsonify([{"key": k, "title": t, "desc": d, "reward": r, "unlocked": k in got, "ts": got.get(k)} for k, t, d, r in ACHIEVEMENTS])
 
 
 # ---- Online duel against a friend ------------------------------------------
@@ -898,7 +898,7 @@ def pvp_challenge():
         return error("Not enough money in your wallet for that buy-in.", 402)
     add_money(uid, -buyin, "duel-buy-in", f"vs {f['username']}")
     cur = run("INSERT INTO pvp (a_id, b_id, buyin, chips_a, chips_b) VALUES (?, ?, ?, ?, ?)", uid, f["id"], buyin, buyin, buyin)
-    post(uid, f["id"], f"⚔️ challenged you to a ₦{buyin:,} duel", "challenge", cur.lastrowid)
+    post(uid, f["id"], f"challenged you to a ₦{buyin:,} duel", "challenge", cur.lastrowid)
     return done({"id": cur.lastrowid}, uid, 201)
 
 
@@ -918,7 +918,7 @@ def pvp_respond(pid):
     else:
         add_money(p["a_id"], p["buyin"], "duel-refund", "challenge declined")
         update("pvp", pid, {"status": "declined"})
-        post(g.user["id"], p["a_id"], "❌ declined the duel", "system")
+        post(g.user["id"], p["a_id"], "declined the duel", "system")
     return done({"ok": True}, g.user["id"])
 
 
