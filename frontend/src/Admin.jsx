@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
 import { Logo, ThemeToggle } from "./Chrome.jsx";
 import Icon from "./Icon.jsx";
+import { ChatImage } from "./ChatMedia.jsx";
 
 const naira = (n) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString()}`;
 const num = (n) => n.toLocaleString();
@@ -274,7 +275,7 @@ function Reports({ open, notify, changed }) {
           <div className="panel-head"><h2>{r.reporter} reported {r.target} {r.banned && <span className="flag bad">Suspended</span>}</h2><small className="muted">{when(r.ts)}</small></div>
           <p>{r.reason}</p>
           <details><summary>Last messages between them ({r.evidence.length})</summary>
-            <ul className="evidence">{r.evidence.map((m, i) => <li key={i}><b>{m.from}</b> {m.body} <small>{when(m.ts)}</small></li>)}</ul></details>
+            <ul className="evidence">{r.evidence.map((m, i) => <li key={i}><b>{m.from}</b> {"image" in m ? <ChatImage id={m.image} /> : m.body} <small>{when(m.ts)}</small></li>)}</ul></details>
           {r.status === "closed" ? <p className="muted">Closed by {r.closed_by}{r.note ? `: ${r.note}` : ""}</p> : (
             <form className="filters" onSubmit={(e) => { e.preventDefault(); close(r); }}>
               <input value={notes[r.id] || ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} maxLength={300} placeholder="What you decided (optional)" aria-label="What you decided" />

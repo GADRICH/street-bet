@@ -1,6 +1,6 @@
 import {
   ArrowLeft, ArrowRight, Banknote, Bell, BicepsFlexed, CalendarCheck, Check, CircleAlert, Coins, Crown, Dices, Flame, Gamepad2, Gift,
-  HandCoins, Handshake, Landmark, Laugh, LightbulbOff, Lock, Medal, MessageCircle, Moon, PartyPopper, ReceiptText, Shield, Sparkles, Star,
+  HandCoins, Handshake, ImageIcon, ImagePlus, Share2, Smile, Landmark, Laugh, LightbulbOff, Lock, Medal, MessageCircle, Moon, PartyPopper, ReceiptText, Shield, Sparkles, Star,
   Sun, Swords, Target, TrendingUp, Trophy, User, Users, Volume2, VolumeX, Wallet, X,
 } from "lucide-react";
 
@@ -10,6 +10,7 @@ const ICONS = {
   sun: Sun, moon: Moon, soundOn: Volume2, soundOff: VolumeX,
   gift: Gift, loan: HandCoins, duel: Swords, calendar: CalendarCheck, bank: Landmark, cash: Banknote,
   juju: Sparkles, shield: Shield, party: PartyPopper,
+  smile: Smile, image: ImageIcon, attach: ImagePlus, share: Share2,
   tease: Laugh, beg: HandCoins, boast: BicepsFlexed, respect: Handshake,
 };
 

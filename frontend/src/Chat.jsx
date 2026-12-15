@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 import { sfx } from "./sound.js";
 import Icon from "./Icon.jsx";
+import { ChatImage, EmojiPicker, preparePicture } from "./ChatMedia.jsx";
 
 const naira = (n) => `₦${n.toLocaleString()}`;
 const BUYINS = [500, 1000, 2500, 5000];
@@ -18,7 +19,10 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
   const [amount, setAmount] = useState(500);
   const [reason, setReason] = useState("");
   const [err, setErr] = useState("");
+  const [sending, setSending] = useState(false);
   const list = useRef(null);
+  const input = useRef(null);
+  const picker = useRef(null);
   const sig = useRef("");
 
   const load = () => api("GET", `/api/chat/${encodeURIComponent(name)}`).then((m) => {
@@ -32,6 +36,22 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
     setErr("");
     try { await api("POST", `/api/chat/${encodeURIComponent(name)}`, { body }); sfx("click"); load(); }
     catch (e) { setErr(e.message); }
+  }
+  async function sendPicture(file) {
+    setErr(""); setSending(true);
+    try {
+      const form = new FormData();
+      form.append("image", await preparePicture(file), "picture.jpg");
+      await api("POST", `/api/chat/${encodeURIComponent(name)}/image`, form);
+      sfx("click"); load();
+    } catch (e) { setErr(e.status === 413 ? "That picture is too big. Try a smaller one." : e.message); }
+    finally { setSending(false); }
+  }
+  function addEmoji(e) {  // insert at the cursor, not just at the end
+    const el = input.current, at = el ? el.selectionStart ?? text.length : text.length, end = el ? el.selectionEnd ?? at : at;
+    const next = (text.slice(0, at) + e + text.slice(end)).slice(0, 300);
+    setText(next);
+    requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(at + e.length, at + e.length); } });
   }
   async function submitAction() {
     setErr("");
@@ -69,7 +89,7 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
             : action === "duel" ? <select value={amount} onChange={(e) => setAmount(+e.target.value)}>{BUYINS.map((b) => <option key={b} value={b}>Buy-in {naira(b)}</option>)}</select>
             : <input type="number" min={action === "loan" ? 100 : 50} step="50" value={amount} onChange={(e) => setAmount(+e.target.value)} aria-label="Amount" />}
           <button className="primary" onClick={submitAction}>{action === "gift" ? "Send gift" : action === "loan" ? "Send request" : action === "report" ? "Send report" : "Challenge"}</button>
-          <small className="muted">{action === "report" ? "Admins will see your last 20 messages with this player." : action === "loan" ? "No interest. You repay from your Wallet." : action === "gift" ? "A gift. You can't take it back." : "Both of you pay the buy-in. Cash out your chips at the end."}</small>
+          <small className="muted">{action === "report" ? "Admins will see your last 20 messages with this player, including pictures." : action === "loan" ? "No interest. You repay from your Wallet." : action === "gift" ? "A gift. You can't take it back." : "Both of you pay the buy-in. Cash out your chips at the end."}</small>
         </div>
       )}
       <div className="msgs" ref={list}>
@@ -89,14 +109,20 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
             {m.card.type === "challenge" && ["invited", "playing"].includes(m.card.status) && !m.card.can_respond && (
               <div className="actions"><button onClick={() => openDuel(m.card.id)}>Open duel</button></div>)}
           </div>
+        ) : m.kind === "image" ? (
+          <div key={m.id} className={`msg pic-msg ${m.mine ? "mine" : ""}`}><ChatImage id={m.image} /></div>
         ) : (
           <div key={m.id} className={`msg ${m.mine ? "mine" : ""}`}>{m.body}</div>
         ))}
+        {sending && <div className="msg pic-msg mine"><span className="pic loading" aria-label="Sending picture" /></div>}
       </div>
       {err && <div className="alert" role="alert">{err}</div>}
       {compact && <div className="quick">{QUICK.map((e) => <button key={e} onClick={() => send(e)}>{e}</button>)}</div>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); const b = text.trim(); if (b) { setText(""); send(b); } }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${name}…`} maxLength={300} aria-label="Message" />
+        <EmojiPicker onPick={addEmoji} />
+        <button type="button" className="icon-btn" aria-label="Send a picture" title="Send a picture" disabled={sending} onClick={() => picker.current.click()}><Icon name="attach" size={20} /></button>
+        <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; if (f) sendPicture(f); }} />
+        <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${name}…`} maxLength={300} aria-label="Message" />
         <button className="primary" disabled={!text.trim()}>Send</button>
       </form>
     </div>

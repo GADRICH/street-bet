@@ -19,6 +19,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import admin
+import images
 import lines
 
 DB_PATH = os.environ.get("DB_PATH") or os.path.join(os.path.dirname(__file__), "streetbet.db")
@@ -34,6 +35,7 @@ HIT_MULT, JUJU_MULT = 4, 2.5  # a 1-in-5 guess pays 4x (fair odds); Juju makes i
 LOSS_PENALTY, DRAW_BONUS, PVP_WIN, PVP_LOSS = 10, 5, 20, 10
 PURSE_PCT, BANK_RATE = 0.10, 0.20  # winner's purse is paid by the house; the bank charges 20% interest
 ONLINE_SECS, PVP_TURN_SECS = 45, 45
+ADMIN_SESSION_SECS = 12 * 3600  # admins log in again at least this often
 PAUSED = "New games are paused for maintenance. Please try again soon."
 CORE = sys.modules[__name__]  # admin.py reuses the helpers in this file
 
@@ -122,7 +124,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS pvp (id INTEGER PRIMARY KEY AUTOINCREMENT, a_id INTEGER NOT NULL, b_id INTEGER NOT NULL, buyin INTEGER NOT NULL,
             status TEXT NOT NULL DEFAULT 'invited', round INTEGER NOT NULL DEFAULT 1, chips_a INTEGER NOT NULL, chips_b INTEGER NOT NULL,
             hidden INTEGER, a_pick INTEGER, a_stake INTEGER, b_pick INTEGER, b_stake INTEGER, log TEXT NOT NULL DEFAULT '[]',
-            deadline REAL, winner INTEGER, ra INTEGER NOT NULL DEFAULT 0, rb INTEGER NOT NULL DEFAULT 0);""")
+            deadline REAL, winner INTEGER, ra INTEGER NOT NULL DEFAULT 0, rb INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS pvp_react (id INTEGER PRIMARY KEY AUTOINCREMENT, pvp_id INTEGER NOT NULL, from_id INTEGER NOT NULL, emoji TEXT NOT NULL, ts REAL NOT NULL);""")
         for table, col in [("matches", "event TEXT"), ("matches", "used TEXT NOT NULL DEFAULT '[]'"), ("matches", "buyin INTEGER NOT NULL DEFAULT 1000"),
                            ("users", f"wallet INTEGER NOT NULL DEFAULT {START_WALLET}"), ("users", "last_seen REAL"), ("users", "last_daily TEXT"),
                            ("users", "daily_streak INTEGER NOT NULL DEFAULT 0"), ("users", "is_guest INTEGER NOT NULL DEFAULT 0"), ("users", "created REAL"), ("users", "msgs_sent INTEGER NOT NULL DEFAULT 0"),
@@ -235,7 +238,7 @@ def auth_required(fn):
         if not header.startswith("Bearer "):
             return error("Missing Authorization header. Log in first.", 401)
         try:
-            token = signer.loads(header[7:], max_age=7 * 86400)
+            token, issued = signer.loads(header[7:], max_age=7 * 86400, return_timestamp=True)
             uid = token["uid"]
         except SignatureExpired:
             return error("Your session expired. Log in again.", 401)
@@ -248,6 +251,8 @@ def auth_required(fn):
             return error("Your password was changed. Log in again.", 401)
         if user["banned"]:
             return error(suspended(user), 401)
+        if user["is_admin"] and time.time() - issued.timestamp() > ADMIN_SESSION_SECS:
+            return error("For safety, admins log in again every 12 hours.", 401)
         run("UPDATE users SET last_seen=? WHERE id=?", time.time(), uid)
         db().commit()
         g.user = user
@@ -693,6 +698,8 @@ def msg_view(m, uid):
         p = q1("SELECT * FROM pvp WHERE id=?", m["ref"])
         if p:
             card = {"type": "challenge", "id": p["id"], "buyin": p["buyin"], "status": p["status"], "can_respond": p["b_id"] == uid and p["status"] == "invited"}
+    if m["kind"] == "image":  # the body is the picture id, or empty once it has expired
+        return {"id": m["id"], "mine": m["from_id"] == uid, "body": "", "kind": "image", "image": m["body"] or None, "card": None, "ts": m["ts"]}
     return {"id": m["id"], "mine": m["from_id"] == uid, "body": m["body"], "kind": m["kind"], "card": card, "ts": m["ts"]}
 
 
@@ -917,6 +924,8 @@ def pvp_view(p, uid):
          "opp": {"name": name_of(oid), "chips": p[f"chips_{op}"], "locked": p[f"{op}_pick"] is not None},
          "seconds_left": max(0, int((p["deadline"] or 0) - time.time())) if status == "playing" else None,
          "log": [{"round": l["round"], "hidden": l["hidden"], "me": l[me], "opp": l[op]} for l in json.loads(p["log"])]}
+    v["reactions"] = [{"id": r["id"], "emoji": r["emoji"], "mine": r["from_id"] == uid}
+                      for r in qa("SELECT * FROM pvp_react WHERE pvp_id=? AND ts>? ORDER BY id", p["id"], time.time() - REACT_KEEP_SECS)]
     if status == "done":
         v["result"] = {"winner": "draw" if p["winner"] is None else "me" if p["winner"] == uid else "opp",
                        "rating_delta": p["ra" if me == "a" else "rb"], "purse": int(p["buyin"] * PURSE_PCT) if p["winner"] == uid else 0}
@@ -1013,6 +1022,31 @@ def pvp_play(pid):
     return done(pvp_view(advance_pvp(pid), g.user["id"]), g.user["id"])
 
 
+# Quick reactions during a duel, like the ones that float up in a video call. Only a fixed set, so nothing can be written in them.
+REACTIONS = ("👏", "🔥", "😮", "😂", "🤯", "💯", "🙌", "😭")
+REACT_KEEP_SECS = 15
+REACT_GAP_SECS = 0.2  # stops floods; the app itself spaces taps 0.45 s apart, and the network can bunch those up
+
+
+@app.post("/api/pvp/<int:pid>/react")
+@auth_required
+def pvp_react(pid):
+    p = pvp_for(pid)
+    if not p or p["status"] not in ("playing", "settling", "done"):
+        return jsonify(error="Reactions only work during a duel."), 404
+    emoji = str((request.get_json(silent=True) or {}).get("emoji", ""))
+    if emoji not in REACTIONS:
+        return jsonify(error="Pick one of the reactions."), 400
+    uid, now = g.user["id"], time.time()
+    last = qv("SELECT MAX(ts) FROM pvp_react WHERE pvp_id=? AND from_id=?", pid, uid)
+    if last and now - last < REACT_GAP_SECS:
+        return jsonify(error="Slow down a little."), 429
+    run("DELETE FROM pvp_react WHERE ts<?", now - 120)
+    cur = run("INSERT INTO pvp_react (pvp_id, from_id, emoji, ts) VALUES (?, ?, ?, ?)", pid, uid, emoji, now)
+    db().commit()
+    return jsonify(id=cur.lastrowid), 201
+
+
 @app.post("/api/pvp/<int:pid>/leave")
 @auth_required
 def pvp_leave(pid):
@@ -1041,6 +1075,7 @@ def leaderboard():
 
 
 admin.setup(app, CORE)
+images.setup(app, CORE)
 init_db()
 if __name__ == "__main__":
     app.run(port=5000, debug=not PRODUCTION)

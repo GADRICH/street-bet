@@ -4,6 +4,7 @@ import { sfx } from "./sound.js";
 import Icon, { EVENT_ICON } from "./Icon.jsx";
 import Portrait from "./Portrait.jsx";
 import AdSlot from "./AdSlot.jsx";
+import { SHARE_NOTE, shareResult } from "./share.js";
 
 const naira = (n) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString()}`;
 const signed = (n) => (n > 0 ? `+${naira(n)}` : naira(n));
@@ -90,7 +91,7 @@ function Tile({ label, value, hit }) {
   return <div className={`tile ${hit ? "hit" : ""}`}><small>{label}</small><b key={String(value)}>{value}</b></div>;
 }
 
-function Match({ initial, onExit, onStats, onRematch }) {
+function Match({ initial, onExit, onStats, onRematch, notify }) {
   const [match, setMatch] = useState(initial);
   const [pending, setPending] = useState(null);
   const [result, setResult] = useState(null);
@@ -157,6 +158,16 @@ function Match({ initial, onExit, onStats, onRematch }) {
     setLine(m.intro);
     if (m.status === "playing") setPhase("bet");
     else { setPhase("final"); onStats(); sfx(m.status === "won" ? "win" : m.status === "lost" ? "lose" : "click"); }
+  }
+
+  async function share() {
+    const s = match.status, o = opp.name, last = match.log[match.log.length - 1];
+    const headline = s === "won" ? `I beat ${o}!` : s === "lost" ? `${o} beat me this time` : s === "draw" ? `I drew with ${o}` : `I cashed out against ${o}`;
+    const message = s === "won" ? `I just beat ${o} on Street Bet 🎉 ${naira(match.chips)} vs ${naira(match.ai_chips)}. Can you do better?`
+      : `I just played ${o} on Street Bet. It's a free number guessing game with play naira. Can you beat ${o}?`;
+    const res = await shareResult({ headline, score: `${naira(match.chips)} vs ${naira(match.ai_chips)}`, pick: last?.hidden,
+      detail: s === "won" ? `Won ${naira(match.chips + match.purse)} in play money` : "Free game with play naira" }, message);
+    if (SHARE_NOTE[res]) notify(SHARE_NOTE[res], "share");
   }
 
   async function cashOut() {
@@ -275,14 +286,14 @@ function Match({ initial, onExit, onStats, onRematch }) {
               </li>
             ))}
           </ul>
-          <div className="actions"><button onClick={onExit}>Lobby</button><button className="primary" onClick={() => onRematch(opp.key, match.buyin)}>Rematch</button></div>
+          <div className="actions"><button onClick={onExit}>Lobby</button><button onClick={share}><Icon name="share" size={16} /> Share my result</button><button className="primary" onClick={() => onRematch(opp.key, match.buyin)}>Rematch</button></div>
         </div>
       )}
     </div>
   );
 }
 
-export default function Game({ me, onStats, goto, openDuel }) {
+export default function Game({ me, onStats, goto, openDuel, notify }) {
   const [match, setMatch] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -299,5 +310,5 @@ export default function Game({ me, onStats, goto, openDuel }) {
   const exit = () => { setMatch(null); onStats(); };
 
   if (!match) return <Lobby me={me} busy={busy} error={error} goto={goto} onStart={start} onResume={() => start("mama", 500)} onCashout={cashout} onOpenDuel={openDuel} />;
-  return <Match key={match.id} initial={match} onExit={exit} onStats={onStats} onRematch={(k, b) => { setMatch(null); start(k, b); }} />;
+  return <Match key={match.id} initial={match} onExit={exit} onStats={onStats} notify={notify} onRematch={(k, b) => { setMatch(null); start(k, b); }} />;
 }

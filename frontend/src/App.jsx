@@ -47,11 +47,41 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.removeAttribute("data-boot");  // set in index.html to hide the static landing page from logged-in players
+    try {  // a logout reason left by the page before a reload
+      const note = sessionStorage.getItem("sb_note");
+      if (note) { sessionStorage.removeItem("sb_note"); notify(note, "lock"); }
+    } catch { /* fine */ }
     const load = () => api("GET", "/api/site").then((s) => setAnnouncement(s.announcement)).catch(() => {});
     load();
     const t = setInterval(load, 60000);
     return () => clearInterval(t);
   }, []);
+
+  // Admins are logged out after 30 minutes without using the page. The server also ends admin logins after 12 hours.
+  const isAdmin = Boolean(me?.user.is_admin);
+  useEffect(() => {
+    if (!isAdmin) return;
+    const IDLE = 30 * 60 * 1000, KEY = "sb_admin_active";
+    const read = () => { try { return Number(localStorage.getItem(KEY)) || Date.now(); } catch { return Date.now(); } };
+    let last = 0;
+    const mark = () => { const now = Date.now(); if (now - last > 10000) { last = now; try { localStorage.setItem(KEY, String(now)); } catch { /* still works in this tab */ } } };
+    const check = () => {
+      if (Date.now() - read() <= IDLE) return;
+      // A reload counts as hiding the page, so this can run as the old page unloads and its toast would be lost.
+      // Keep the reason until the next page has had time to show it.
+      const msg = "You were logged out after 30 minutes without activity.";
+      try { sessionStorage.setItem("sb_note", msg); } catch { /* fine */ }
+      logout(); notify(msg, "lock");
+      setTimeout(() => { try { sessionStorage.removeItem("sb_note"); } catch { /* fine */ } }, 1000);
+    };
+    check();  // also catches coming back to a tab left open
+    mark();
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"];
+    events.forEach((e) => window.addEventListener(e, mark, { passive: true }));
+    const t = setInterval(check, 30000);
+    document.addEventListener("visibilitychange", check);
+    return () => { events.forEach((e) => window.removeEventListener(e, mark)); clearInterval(t); document.removeEventListener("visibilitychange", check); };
+  }, [isAdmin, logout, notify]);
 
   useEffect(() => onUnlock((list) => {
     list.forEach((a) => notify(`${a.title} unlocked! +₦${a.reward.toLocaleString()}`, TROPHY_ICON[a.key] || "trophies", "award"));
@@ -82,7 +112,7 @@ export default function App() {
   const news = announcement && <div className="news" role="status">{announcement}</div>;
 
   if (loading) return <div className="center muted">Loading…</div>;
-  if (!me) return <>{news}<Auth onAuthed={(d) => { setMe(d); setTab("play"); }} tools={<ThemeToggle theme={theme} onToggle={toggleTheme} />} />{toastList}</>;
+  if (!me) return <>{news}<Auth onAuthed={(d) => { try { localStorage.setItem("sb_admin_active", String(Date.now())); } catch { /* fine */ } setMe(d); setTab("play"); }} tools={<ThemeToggle theme={theme} onToggle={toggleTheme} />} />{toastList}</>;
   if (ADMIN_PAGE && me.user.is_admin) {
     return <><Suspense fallback={<div className="center muted">Loading…</div>}><Admin me={me.user.username} notify={notify} theme={theme} toggleTheme={toggleTheme} /></Suspense>{toastList}</>;
   }
@@ -120,7 +150,7 @@ export default function App() {
         )}
         {tab === "play" && (duelId
           ? <Pvp key={duelId} id={duelId} notify={notify} onExit={leaveDuel} onRefresh={refresh} openDuel={openDuel} />
-          : <Game me={me} onStats={refresh} goto={setTab} openDuel={openDuel} />)}
+          : <Game me={me} onStats={refresh} goto={setTab} openDuel={openDuel} notify={notify} />)}
         {tab === "friends" && (user.is_guest
           ? <div className="empty"><Icon name="lock" size={28} /><br />Friends, chat, gifts, loans from friends and duels need a free account.<br /><br /><button className="primary" onClick={() => setShowUpgrade(true)}>Create account</button></div>
           : <Friends notify={notify} onRefresh={refresh} openDuel={openDuel} />)}

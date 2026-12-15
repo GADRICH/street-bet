@@ -91,8 +91,9 @@ def setup(app, core):
             return error("Tell us what happened in 5 to 500 characters.", 422)
         if qv("SELECT COUNT(*) FROM reports WHERE reporter_id=? AND target_id=? AND status='open'", uid, f["id"]):
             return error("You already reported this player. An admin will look at it.", 409)
-        chat = qa("SELECT from_id, body, ts FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY id DESC LIMIT 20", uid, f["id"], f["id"], uid)
-        evidence = [{"from": g.user["username"] if m["from_id"] == uid else f["username"], "body": m["body"], "ts": m["ts"]} for m in reversed(chat)]
+        chat = qa("SELECT from_id, body, kind, ts FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY id DESC LIMIT 20", uid, f["id"], f["id"], uid)
+        evidence = [{"from": g.user["username"] if m["from_id"] == uid else f["username"], "ts": m["ts"],
+                     **({"body": "", "image": m["body"] or None} if m["kind"] == "image" else {"body": m["body"]})} for m in reversed(chat)]
         run("INSERT INTO reports (reporter_id, reporter, target_id, target, reason, evidence, ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
             uid, g.user["username"], f["id"], f["username"], reason, json.dumps(evidence), time.time())
         return commit(), 201
@@ -255,6 +256,7 @@ def setup(app, core):
             other = p["b_id"] if p["a_id"] == uid else p["a_id"]
             if p["status"] == "playing" or other == p["a_id"]:  # only people who paid a buy-in get it back
                 core.add_money(other, p["buyin"], "duel-refund", "opponent's account was removed")
+        core.forget_images(uid)
         for table, cols in (("pvp", ("a_id", "b_id")), ("loans", ("lender_id", "borrower_id")), ("messages", ("from_id", "to_id")), ("friends", ("a", "b")),
                             ("matches", ("user_id",)), ("tx", ("user_id",)), ("achievements", ("user_id",))):
             for col in cols:

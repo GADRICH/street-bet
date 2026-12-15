@@ -4,10 +4,37 @@ import { sfx } from "./sound.js";
 import Icon from "./Icon.jsx";
 import ChatBox from "./Chat.jsx";
 import { Confetti } from "./Game.jsx";
+import { SHARE_NOTE, shareResult } from "./share.js";
 
 const naira = (n) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString()}`;
 const signed = (n) => (n > 0 ? `+${naira(n)}` : naira(n));
 const TURN = 45;
+const REACTIONS = [["👏", "Clap"], ["🔥", "Fire"], ["😮", "Wow"], ["😂", "Laugh"], ["🤯", "Mind blown"], ["💯", "Hundred"], ["🙌", "Praise"], ["😭", "Crying"]];
+
+// Reactions float up the screen like in a video call. Each player sees their own at once and the other's on the next update.
+function useReactions(id, v, opp) {
+  const [floats, setFloats] = useState([]);
+  const seen = useRef(null), lastTap = useRef(0);
+  const show = (emoji, who) => {
+    const key = Math.random();
+    setFloats((f) => [...f.slice(-11), { key, emoji, who, left: 8 + Math.random() * 30, drift: Math.round(Math.random() * 40 - 20) }]);
+    setTimeout(() => setFloats((f) => f.filter((x) => x.key !== key)), 3200);
+  };
+  useEffect(() => {
+    const list = v?.reactions;
+    if (!list) return;
+    if (!seen.current) { seen.current = new Set(list.map((r) => r.id)); return; }  // older ones from before the page opened
+    list.forEach((r) => { if (!seen.current.has(r.id)) { seen.current.add(r.id); if (!r.mine) show(r.emoji, opp); } });
+  }, [v]);
+  const send = (emoji) => {
+    const now = Date.now();
+    if (now - lastTap.current < 450) return;
+    lastTap.current = now;
+    show(emoji, "You");
+    api("POST", `/api/pvp/${id}/react`, { emoji }).catch(() => {});  // a lost reaction isn't worth an error message
+  };
+  return { floats, send };
+}
 
 export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
   const [v, setV] = useState(null);
@@ -18,12 +45,13 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
   const [sure, setSure] = useState(false);
   const ref = useRef(null);
   ref.current = v;
+  const { floats, send: react } = useReactions(id, v, v?.opp.name);
 
   useEffect(() => {
     let alive = true;
     const tick = () => api("GET", `/api/pvp/${id}`).then((d) => { if (alive) setV(d); }).catch((e) => alive && setErr(e.message));
     tick();
-    const t = setInterval(() => { if (!["done", "declined", "cancelled"].includes(ref.current?.status)) tick(); }, 1500);
+    const t = setInterval(() => { if (!["declined", "cancelled"].includes(ref.current?.status)) tick(); }, 1500);  // "done" too, for reactions on the final screen
     return () => { alive = false; clearInterval(t); };
   }, [id]);
 
@@ -70,6 +98,16 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
         <div className="bank"><span className="who"><Icon name="duel" size={16} /> {v.opp.name} {v.opp.locked && v.status === "playing" ? <><Icon name="check" size={14} /> locked</> : ""}</span><b>{naira(v.opp.chips)}</b></div>
       </div>
       <div className="tug"><span style={{ width: `${Math.round((v.me.chips / Math.max(1, v.me.chips + v.opp.chips)) * 100)}%` }} /></div>
+      <div className="react-bar" role="group" aria-label={`React to ${v.opp.name}`}>
+        {REACTIONS.map(([e, label]) => <button key={e} onClick={() => react(e)} title={label} aria-label={label}>{e}</button>)}
+      </div>
+      <div className="floats" aria-live="polite">
+        {floats.map((f) => (
+          <div key={f.key} className="float" style={{ left: `${f.left}%`, "--drift": `${f.drift}px` }}>
+            <span className="e">{f.emoji}</span><span className="who">{f.who}</span>
+          </div>
+        ))}
+      </div>
 
       {last && (
         <div className={`banner ${last.me.delta > 0 ? "won" : "lost"}`}>
@@ -105,7 +143,15 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
           <p className="big">{naira(v.me.chips)} <span>vs</span> {naira(v.opp.chips)}</p>
           <p className="rating">{r.rating_delta >= 0 ? "+" : "−"}{Math.abs(r.rating_delta)} rating{r.purse ? ` · purse +${naira(r.purse)}` : ""}</p>
           <p className="muted">Your chips were paid into your wallet.</p>
-          <button className="primary" onClick={onExit}>Back to lobby</button>
+          <div className="actions">
+            <button onClick={async () => {
+              const o = v.opp.name, won = r.winner === "me", score = `${naira(v.me.chips)} vs ${naira(v.opp.chips)}`;
+              const res = await shareResult({ headline: won ? `I beat ${o} in a duel!` : r.winner === "opp" ? `${o} won our duel` : `Our duel was a draw`, score,
+                detail: "Duel on Street Bet", pick: v.log.at(-1)?.hidden }, won ? `I just beat ${o} in a Street Bet duel 🎉 ${score}. Who's next?` : `I just played a duel on Street Bet. Add me and challenge me!`);
+              if (SHARE_NOTE[res]) notify(SHARE_NOTE[res], "share");
+            }}><Icon name="share" size={16} /> Share my result</button>
+            <button className="primary" onClick={onExit}>Back to lobby</button>
+          </div>
         </div>
       )}
       {err && v.status !== "playing" && <div className="alert">{err}</div>}
