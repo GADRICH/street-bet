@@ -4,6 +4,7 @@ import { setSound, soundOn } from "./sound.js";
 
 export const AUTHOR = {
   name: "Richard Ozoeze",
+  site: "https://www.richieoz.space",
   github: "https://github.com/GADRICH",
   linkedin: "https://www.linkedin.com/in/richard-ozoeze",
 };
@@ -18,7 +19,11 @@ export const Logo = () => (
 export function Credit() {
   return (
     <span className="credit">
-      Built by <b>{AUTHOR.name}</b> ·{" "}
+      Built by{" "}
+      <a href={AUTHOR.site} target="_blank" rel="author noopener">
+        {AUTHOR.name}
+      </a>{" "}
+      ·{" "}
       <a href={AUTHOR.github} target="_blank" rel="noopener noreferrer">
         GitHub
       </a>{" "}

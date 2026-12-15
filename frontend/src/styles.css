@@ -200,7 +200,7 @@ input[type=number], select, input[type=search] { background: var(--field); borde
 }
 
 /* ---- Author credit ---- */
-.credit { color: var(--muted); } .credit b { color: var(--ink); font-weight: 600; } .credit a { color: var(--green); font-weight: 600; text-decoration: none; } .credit a:hover { text-decoration: underline; }
+.credit { color: var(--muted); } .credit a:first-child { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } .credit a { color: var(--green); font-weight: 600; text-decoration: none; } .credit a:hover { text-decoration: underline; }
 .about { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.78rem; text-align: center; line-height: 1.6; }
 .foot p + p { margin-top: 8px; }
 
