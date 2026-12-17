@@ -27,12 +27,16 @@ export default function App() {
   const [announcement, setAnnouncement] = useState("");
   const [toasts, setToasts] = useState([]);
   const [loading, setLoading] = useState(hasToken());
-  const [theme, setTheme] = useState(() =>
-    localStorage.getItem("sb_theme") || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+  // Dark is the game look. sb_look is saved only when a player switches, so everyone else gets dark.
+  const [theme, setTheme] = useState(() => (localStorage.getItem("sb_look") === "light" ? "light" : "dark"));
   const prev = useRef(null);
 
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("sb_theme", theme); }, [theme]);
-  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  const toggleTheme = () => setTheme((t) => {
+    const next = t === "dark" ? "light" : "dark";
+    try { localStorage.setItem("sb_look", next); } catch { /* still switches for this visit */ }
+    return next;
+  });
 
   const notify = useCallback((text, icon = "info", kind = "") => {
     const id = Math.random();
@@ -134,7 +138,8 @@ export default function App() {
             ))}
           </nav>
           <div className="tools">
-            <button className="chip money" onClick={() => setTab("wallet")} title="Wallet">₦{user.wallet.toLocaleString()}</button>
+            <span className="chip rate" title={`Rating ${user.rating}`}><Icon name="star" size={15} />{user.rating.toLocaleString()}</span>
+            <button className="chip money" onClick={() => setTab("wallet")} title="Wallet"><span className="coin" aria-hidden="true" />₦{user.wallet.toLocaleString()}</button>
             <SoundToggle />
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <UserMenu user={user} onLogout={logout} onUpgrade={() => setShowUpgrade(true)} onPassword={() => setShowPassword(true)} />

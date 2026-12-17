@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api.js";
 import { sfx } from "./sound.js";
 import Icon, { EVENT_ICON } from "./Icon.jsx";
@@ -25,21 +25,32 @@ function useTypewriter(text) {
 
 export function Confetti({ n = 36 }) {
   const bits = useMemo(() => Array.from({ length: n }, (_, i) => ({
-    l: Math.random() * 100, d: Math.random() * 0.6, c: ["var(--accent)", "var(--green)", "var(--ball)", "var(--ink)"][i % 4],
+    l: Math.random() * 100, d: Math.random() * 0.6, c: ["#ffc531", "var(--green)", "var(--ball)", "var(--accent)"][i % 4],
   })), [n]);
   return <div className="confetti" aria-hidden="true">{bits.map((b, i) => <i key={i} style={{ left: `${b.l}%`, background: b.c, animationDelay: `${b.d}s` }} />)}</div>;
 }
 
 const BUYINS = [500, 1000, 2500, 5000];
+const short = (n) => `₦${n >= 1000 ? `${n / 1000}K` : n}`;
+const LEVEL = { 1: "Easy", 2: "Wild", 3: "Boss" };
 
-function Lobby({ me, onStart, onResume, onCashout, onOpenDuel, goto, busy, error }) {
+function Lobby({ me, onStart, onResume, onCashout, onOpenDuel, goto, busy, error, onStats, notify }) {
   const [opps, setOpps] = useState([]);
   const wallet = me.user.wallet;
   const affordable = BUYINS.filter((b) => b <= wallet);
   const [buyin, setBuyin] = useState(affordable.includes(1000) ? 1000 : affordable[affordable.length - 1] || 500);
   useEffect(() => { api("GET", "/api/opponents").then(setOpps).catch(() => {}); }, []);
+  const [claiming, setClaiming] = useState(false);
+  async function claim() {
+    setClaiming(true);
+    try { const r = await api("POST", "/api/daily/claim"); sfx("win"); notify?.(`+${naira(r.amount)} daily bonus (day ${r.streak})`, "calendar"); onStats?.(); }
+    catch (e) { notify?.(e.message, "alert"); } finally { setClaiming(false); }
+  }
   return (
     <div className="lobby">
+      {me.daily?.ready && !me.user.is_guest && (
+        <button className="bonus" disabled={claiming} onClick={claim}><Icon name="gift" /> Daily bonus ready: claim {naira(me.daily.amount)}</button>
+      )}
       <h1>Pick your rival</h1>
       {me.pvp && (
         <div className="resume">
@@ -59,19 +70,26 @@ function Lobby({ me, onStart, onResume, onCashout, onOpenDuel, goto, busy, error
         </div>
       ) : (
         <>
-          <div className="buyins"><span>Buy-in</span>
-            {BUYINS.map((b) => <button key={b} className={buyin === b ? "on" : ""} disabled={b > wallet} onClick={() => setBuyin(b)}>{naira(b)}</button>)}
+          <div className="buyins" role="group" aria-label="Buy-in"><span>Buy-in</span>
+            <div className="buyin-chips">
+              {BUYINS.map((b, i) => <button key={b} className={`chip-btn t${[1, 2, 5, 10][i]} ${buyin === b ? "on" : ""}`} aria-pressed={buyin === b} aria-label={`Buy-in ${naira(b)}`}
+                disabled={b > wallet} onClick={() => { setBuyin(b); sfx("chip"); }}>{short(b)}</button>)}
+            </div>
           </div>
           <div className="opps">
             {opps.map((o) => (
-              <button key={o.key} className="opp" disabled={busy} onClick={() => onStart(o.key, buyin)}>
-                <Portrait who={o.key} size={88} />
-                <strong>{o.name}</strong>
-                <p>{o.blurb}</p>
-                <span className="tag"><span className="level" role="img" aria-label={`Difficulty ${o.level} of 3`}>{[1, 2, 3].map((n) => <i key={n} className={n <= o.level ? "on" : ""} />)}</span> Win = +{o.win} rating</span>
+              <button key={o.key} className={`opp rival-${o.key}`} disabled={busy} onClick={() => onStart(o.key, buyin)}>
+                <Portrait who={o.key} size={92} />
+                <span className="opp-text">
+                  <small>Level {o.level} · {LEVEL[o.level]}</small>
+                  <strong>{o.name}</strong>
+                  <span className="blurb">{o.blurb}</span>
+                  <span className="opp-foot"><span className="reward"><Icon name="star" size={15} /> +{o.win} rating</span><span className="play-tag">Play</span></span>
+                </span>
               </button>
             ))}
           </div>
+          <button className="duel-cta" onClick={() => goto("friends")}><Icon name="duel" /> Duel a friend</button>
         </>
       )}
       {error && <div className="alert">{error}</div>}
@@ -107,6 +125,8 @@ function Match({ initial, onExit, onStats, onRematch, notify }) {
   const cur = phase === "result" && pending ? pending : match;
   const opp = match.opponent;
   const typed = useTypewriter(line);
+  const said = useRef(null);  // on phones the bubble shows two lines, so follow the text as it types
+  useEffect(() => { const el = said.current; if (el) el.scrollTop = el.scrollHeight; }, [typed]);
   const myBank = useCountUp(cur.chips), aiBank = useCountUp(cur.ai_chips);
   const mult = (match.juju_active ? 2.5 : 4) + (match.event?.key === "jackpot" ? 1 : 0);
   const low = Math.min(match.min_stake, match.chips);
@@ -206,7 +226,7 @@ function Match({ initial, onExit, onStats, onRematch, notify }) {
   const aiStackCls = phase !== "result" ? "" : result.ai_delta > 0 ? "to-ai" : "lose";
 
   return (
-    <div className="arena table-zone">
+    <div className={`arena table-zone rival-${opp.key}`}>
       {phase === "final" && match.status === "won" && <Confetti n={70} />}
       {phase === "bet" && <RoundSplash round={match.round} rounds={match.rounds} sub={match.event?.title} />}
       {fx === "hurt" && <div className="hurt-flash" key={`f${result.round}`} aria-hidden="true" />}
@@ -219,7 +239,8 @@ function Match({ initial, onExit, onStats, onRematch, notify }) {
             return <i key={i} className={l ? (l.delta > 0 ? "w" : l.delta < 0 ? "l" : "d") : i === cur.round - 1 && phase !== "final" ? "now" : ""} />;
           })}
         </div>
-        <span className="rnd">Round {cur.round}/{cur.rounds} · Buy-in {naira(match.buyin)}</span>
+        <span className="rnd">Round {cur.round}/{cur.rounds}<span className="rnd-x"> · Buy-in {naira(match.buyin)}</span></span>
+        {phase === "bet" && <button className="link cashout-top" onClick={cashOut} title={`Cash out ${naira(match.chips)} and leave the table`}>Cash out</button>}
       </div>
 
       <div className={`table-body ${fx === "hurt" ? "shake" : ""}`}>
@@ -231,10 +252,10 @@ function Match({ initial, onExit, onStats, onRematch, notify }) {
             <span className="bankroll">{naira(aiBank)}</span>
           </div>
           <div className="speech">
-            <p>{typed}<b className="caret" /></p>
+            <p ref={said}>{typed}<b className="caret" /></p>
             {phase === "bet" && (
               <div className="gist" role="group" aria-label="Gist the rival">
-                {GIST.map(([k, label]) => <button key={k} onClick={() => gist(k)} disabled={busy}><Icon name={k} size={15} /> {label}</button>)}
+                {GIST.map(([k, label]) => <button key={k} onClick={() => gist(k)} disabled={busy} aria-label={label} title={label}><Icon name={k} size={15} /> <span className="gl">{label}</span></button>)}
               </div>
             )}
           </div>
@@ -275,10 +296,10 @@ function Match({ initial, onExit, onStats, onRematch, notify }) {
                 <ChipTray unit={match.min_stake} stake={stake} setStake={setStake} max={match.chips} min={low} />
                 <p className="payout">Hit it: <b className="pos">+{naira(Math.round(stake * mult))}</b> · Miss: <b className={shield ? "" : "neg"}>{shield ? "₦0 (shield)" : naira(-stake)}</b></p>
                 <div className="powers">
-                  <button className={`power ${match.juju_active ? "on" : ""}`} onClick={useJuju} disabled={match.juju_left < 1 || match.juju_active}>
+                  <button className={`power juju ${match.juju_active ? "on" : ""}`} title="Juju: cross out 2 wrong numbers. Cheaper odds, lower payout." onClick={useJuju} disabled={match.juju_left < 1 || match.juju_active}>
                     <span><Icon name="juju" /> Juju</span> <small>{match.juju_active ? "active: cheaper odds, lower payout" : match.juju_left ? "cross out 2 wrong numbers" : "used"}</small>
                   </button>
-                  <button className={`power ${shield ? "on" : ""}`} onClick={() => { setShield(!shield); sfx("click"); }} disabled={match.shield_left < 1}>
+                  <button className={`power shield ${shield ? "on" : ""}`} title="Shield: lose nothing if you miss this round." aria-pressed={shield} onClick={() => { setShield(!shield); sfx("click"); }} disabled={match.shield_left < 1}>
                     <span><Icon name="shield" /> Shield</span> <small>{match.shield_left < 1 ? "used" : shield ? "armed: lose nothing on a miss" : "tap to arm"}</small>
                   </button>
                 </div>
@@ -286,7 +307,7 @@ function Match({ initial, onExit, onStats, onRematch, notify }) {
                 <button className="primary big press" disabled={busy || !pick || stake < low} onClick={lockIn}>
                   {!pick ? "Pick a number first" : stake < low ? `Add chips (min ${naira(low)})` : `Lock in ${naira(stake)} on ${pick}`}
                 </button>
-                <button className="link" onClick={cashOut}>Cash out {naira(match.chips)} and leave the table</button>
+                <button className="link cashout" onClick={cashOut}>Cash out {naira(match.chips)} and leave the table</button>
               </>
             )}
 
@@ -344,6 +365,6 @@ export default function Game({ me, onStats, goto, openDuel, notify }) {
   }
   const exit = () => { setMatch(null); onStats(); };
 
-  if (!match) return <Lobby me={me} busy={busy} error={error} goto={goto} onStart={start} onResume={() => start("mama", 500)} onCashout={cashout} onOpenDuel={openDuel} />;
+  if (!match) return <Lobby me={me} busy={busy} error={error} goto={goto} onStats={onStats} notify={notify} onStart={start} onResume={() => start("mama", 500)} onCashout={cashout} onOpenDuel={openDuel} />;
   return <Match key={match.id} initial={match} onExit={exit} onStats={onStats} notify={notify} onRematch={(k, b) => { setMatch(null); start(k, b); }} />;
 }

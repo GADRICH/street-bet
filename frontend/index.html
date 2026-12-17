@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      // Before first paint: use the saved theme, and hide the static landing page from people who are logged in or opening /admin.
+      // Before first paint: dark game look unless the player picked light (sb_look is only saved when they switch), and hide the static landing page from people who are logged in or opening /admin.
       (function (d) {
         try {
-          d.dataset.theme = localStorage.getItem("sb_theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+          d.dataset.theme = localStorage.getItem("sb_look") === "light" ? "light" : "dark";
           if (localStorage.getItem("hol_token") || location.pathname !== "/") d.setAttribute("data-boot", "");
         } catch (e) {}
       })(document.documentElement);
@@ -18,7 +18,7 @@
     <link rel="canonical" href="https://9jastreetgame.online/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#064a2c" />
+    <meta name="theme-color" content="#04140b" />
     <meta name="author" content="Richard Ozoeze" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Street Bet" />
@@ -54,7 +54,7 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   </head>
   <body><div id="root"><!--landing--></div><script type="module" src="/src/main.jsx"></script></body>
 </html>

@@ -94,7 +94,7 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
       <div className="topbar">
         <button className="link" onClick={onExit}><Icon name="back" size={16} /> Back</button>
         <div className="pips">{Array.from({ length: v.rounds }, (_, i) => { const l = v.log[i]; return <i key={i} className={l ? (l.me.delta > 0 ? "w" : "l") : i === v.round - 1 && v.status === "playing" ? "now" : ""} />; })}</div>
-        <span className="rnd">Duel · Round {Math.min(v.round, v.rounds)}/{v.rounds} · {naira(v.buyin)}</span>
+        <span className="rnd">Duel · Round {Math.min(v.round, v.rounds)}/{v.rounds}<span className="rnd-x"> · {naira(v.buyin)}</span></span>
       </div>
       <div className="table-body">
       {/* The friend's seat */}
