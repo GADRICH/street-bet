@@ -590,3 +590,27 @@ body:has(.table-zone) .guestbar { display: none; }
   .felt { padding: 8px 6px; } .hand { padding: 8px 10px; } .power { padding: 5px 10px; }
   .stake-read output { font-size: 1.2rem; } .chip-btn { width: 42px; height: 42px; }
 }
+
+/* ==== Leaderboard rows never run off the screen ==== */
+.board li { grid-template-columns: 34px minmax(0, 1fr) auto minmax(64px, auto); }
+.board .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) {
+  .board li { grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "rank name pts" "rank rec pts"; column-gap: 12px; row-gap: 2px; padding: 10px 14px; }
+  .board .rank { grid-area: rank; } .board .name { grid-area: name; } .board .rec { grid-area: rec; font-size: 0.74rem; } .board .pts { grid-area: pts; font-size: 1.15rem; }
+  .board .tabs button { padding: 9px 4px; font-size: 0.88rem; }
+}
+
+/* ==== Phones: the log-in form shows on the first screen of the landing page ==== */
+@media (max-width: 720px) {
+  .land-top { padding: 10px 0; }
+  .auth { gap: 16px; padding-top: 2px; }
+  .pitch h1 { font-size: 2rem; line-height: 1.05; }
+  .pitch p { font-size: 0.95rem; margin: 8px 0 12px; }
+  .fan { gap: 8px; } .fan .ball { width: 34px; height: 34px; font-size: 0.95rem; }
+  .pitch .play-money { margin: 10px 0 0; font-size: 0.82rem; }
+  .auth-card { padding: 16px; gap: 12px; border-radius: 18px; }
+  .auth-card .tabs button { padding: 8px 4px; }
+}
+@media (max-width: 720px) and (max-height: 700px) {
+  .pitch p { display: none; } .pitch h1 { font-size: 1.8rem; margin-bottom: 16px; }
+}
