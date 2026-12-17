@@ -40,7 +40,8 @@ PAUSED = "New games are paused for maintenance. Please try again soon."
 CORE = sys.modules[__name__]  # admin.py reuses the helpers in this file
 
 OPPONENTS = {
-    "mama": {"name": "Mama Put", "level": 1, "win": 15, "blurb": "Plays safe and small. Warm heart, sharp ear."},
+    # "mama" is Guy Man. The key keeps its old name so saved matches and stats still load.
+    "mama": {"name": "Guy Man", "level": 1, "win": 15, "blurb": "Plays safe and small. Cool head, sharp ear."},
     "area": {"name": "Area Boy", "level": 2, "win": 25, "blurb": "Wild stakes and a big mouth. Anything can happen."},
     "chairman": {"name": "Oga Chairman", "level": 3, "win": 40, "blurb": "Reads the scoreboard. Gambles when behind, hides when ahead."},
 }

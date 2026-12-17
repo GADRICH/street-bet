@@ -15,18 +15,18 @@ const Eyes = () => (
 const Nose = ({ shade }) => <path d="M50 47v6q-3 1-3 3 3 2 6 0" fill="none" stroke={shade} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />;
 
 const ART = {
-  mama: (
+  mama: (  // Guy Man: the key keeps its old name, see OPPONENTS in backend/app.py
     <>
       <rect width="100" height="100" fill="#bfe6c9" />
       <path d="M14 100c2-18 15-26 36-26s34 8 36 26z" fill="#0b7a48" />
-      <path d="M35 76l4 24h22l4-24-8-1q-7 7-14 0z" fill="#f4f8f3" />
+      <path d="M38 75l12 13 12-13 5 5-17 20-17-20z" fill="#f4f8f3" />
+      <path d="M50 88v12" stroke="#0a5c38" strokeWidth="2" />
       <Face skin="#8a5636" shade="#6f4228" />
-      <path d="M28 37c-3-19 9-29 22-29s25 10 22 29c-8-8-36-8-44 0z" fill="#0f9d5c" />
-      <path d="M62 15c6-11 20-9 19 1-1 8-10 11-17 8z" fill="#37c07f" />
-      <path d="M30 28c12-8 28-8 40 0M34 18c10-6 22-6 32 0" fill="none" stroke="#d6f3df" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M31 40c-2-16 7-24 19-24s21 8 19 24c-3-8-10-12-19-12s-16 4-19 12z" fill="#1d120c" />
+      <path d="M38 24q12-5 24 0" fill="none" stroke="#3a2a20" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M31 47c0 14 8 24 19 24s19-10 19-24c-2 7-5 11-8 12-3-3-7-4-11-4s-8 1-11 4c-3-1-6-5-8-12z" fill="#1d120c" />
       <Eyes /><Nose shade="#6f4228" />
-      <path d="M42 59q8 8 16 0z" fill="#fff" stroke="#5a2a1e" strokeWidth="1.5" strokeLinejoin="round" />
-      <circle cx="31" cy="55" r="2.5" fill="#e9c35a" /><circle cx="69" cy="55" r="2.5" fill="#e9c35a" />
+      <path d="M42 59q8 7 16 0z" fill="#fff" stroke="#1d120c" strokeWidth="1.5" strokeLinejoin="round" />
     </>
   ),
   area: (

@@ -7,7 +7,7 @@ import Portrait from "./Portrait.jsx";
 
 const VALID = /^[A-Za-z0-9_]{3,20}$/;
 const RIVALS = [
-  ["mama", "Mama Put", "Plays safe and small. Warm heart, sharp ear."],
+  ["mama", "Guy Man", "Plays safe and small. Cool head, sharp ear."],
   ["area", "Area Boy", "Wild stakes and a big mouth. Anything can happen."],
   ["chairman", "Oga Chairman", "Gambles when he's behind, hides when he's ahead."],
 ];

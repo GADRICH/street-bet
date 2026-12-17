@@ -5,8 +5,8 @@ import Icon from "./Icon.jsx";
 import ChatBox from "./Chat.jsx";
 import { Confetti } from "./Game.jsx";
 import { SHARE_NOTE, shareResult } from "./share.js";
+import { ChipTray, NumberRow, RoundSplash, Stack, naira, useCountUp } from "./Table.jsx";
 
-const naira = (n) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString()}`;
 const signed = (n) => (n > 0 ? `+${naira(n)}` : naira(n));
 const TURN = 45;
 const REACTIONS = [["👏", "Clap"], ["🔥", "Fire"], ["😮", "Wow"], ["😂", "Laugh"], ["🤯", "Mind blown"], ["💯", "Hundred"], ["🙌", "Praise"], ["😭", "Crying"]];
@@ -65,8 +65,10 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
     try { setter(await api("POST", `/api/pvp/${id}/${path}`, body)); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
 
+  const myBank = useCountUp(v?.me.chips ?? 0), oppBank = useCountUp(v?.opp.chips ?? 0);
   if (!v) return <p className="muted">{err || "Loading…"}</p>;
-  const quick = [...new Set([0.1, 0.25, 0.5].map((p) => Math.round((v.buyin * p) / v.min_stake) * v.min_stake))].filter((q) => q >= v.min_stake && q < v.me.chips);
+  const playing = v.status === "playing";
+  const low = Math.min(v.min_stake, v.me.chips);  // the stake may be 0 in the tray, but Lock in needs at least this
   const friend = { username: v.opp.name, online: true };
 
   if (["declined", "cancelled"].includes(v.status)) {
@@ -85,19 +87,24 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
   const r = v.result;
   return (
     <div className="arena">
+      <div className="arena table-zone">
       {last && v.status === "playing" && last.me.delta > 0 && <Confetti key={last.round} n={24} />}
       {r?.winner === "me" && <Confetti n={70} />}
+      {v.status === "playing" && <RoundSplash round={v.round} rounds={v.rounds} sub={`Duel with ${v.opp.name}`} />}
       <div className="topbar">
         <button className="link" onClick={onExit}><Icon name="back" size={16} /> Back</button>
         <div className="pips">{Array.from({ length: v.rounds }, (_, i) => { const l = v.log[i]; return <i key={i} className={l ? (l.me.delta > 0 ? "w" : "l") : i === v.round - 1 && v.status === "playing" ? "now" : ""} />; })}</div>
         <span className="rnd">Duel · Round {Math.min(v.round, v.rounds)}/{v.rounds} · {naira(v.buyin)}</span>
       </div>
-      <div className="scores">
-        <div className="bank me"><span className="who"><Icon name="user" size={16} /> YOU {v.me.locked && v.status === "playing" ? <><Icon name="check" size={14} /> locked</> : ""}</span><b>{naira(v.me.chips)}</b></div>
-        <div className="vs">VS</div>
-        <div className="bank"><span className="who"><Icon name="duel" size={16} /> {v.opp.name} {v.opp.locked && v.status === "playing" ? <><Icon name="check" size={14} /> locked</> : ""}</span><b>{naira(v.opp.chips)}</b></div>
-      </div>
-      <div className="tug"><span style={{ width: `${Math.round((v.me.chips / Math.max(1, v.me.chips + v.opp.chips)) * 100)}%` }} /></div>
+      <div className="table-body">
+      {/* The friend's seat */}
+      <section className="seat">
+        <div className="seat-face"><Icon name="duel" size={40} /></div>
+        <div className="plate">
+          <span className="name">{v.opp.name} {playing && v.opp.locked && <span className="token"><Icon name="check" size={12} /> LOCKED</span>}</span>
+          <span className="bankroll">{naira(oppBank)}</span>
+        </div>
+      </section>
       <div className="react-bar" role="group" aria-label={`React to ${v.opp.name}`}>
         {REACTIONS.map(([e, label]) => <button key={e} onClick={() => react(e)} title={label} aria-label={label}>{e}</button>)}
       </div>
@@ -116,25 +123,39 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
         </div>
       )}
 
-      {v.status === "playing" && (
-        <div className="picker">
+      {playing && (
+        <section className="felt">
+          <NumberRow mode={v.me.locked ? "wait" : "bet"} pick={pick} onPick={setPick} markers={pick ? { [pick]: <span className="token">YOU</span> } : {}} />
+          <div className="pot">
+            <Stack key={`o${v.round}`} hidden label={v.opp.name} className={v.opp.locked ? "" : "ghost"} />
+            <Stack key={`m${v.round}`} amount={stake} unit={v.min_stake} label="You" className={v.me.locked ? "" : "ghost"} />
+          </div>
+        </section>
+      )}
+
+      {/* Your side of the table */}
+      {playing && (
+        <section className="hand">
+          <div className="me-row">
+            <span className="who"><Icon name="user" size={18} /> YOU</span>
+            <span className="bankroll">{naira(myBank)}</span>
+          </div>
+          <div className="tug" aria-hidden="true"><span style={{ width: `${Math.round((v.me.chips / Math.max(1, v.me.chips + v.opp.chips)) * 100)}%` }} /></div>
+          <div className="stake-read"><small>Time to lock in</small><small>{v.seconds_left ?? 0}s</small></div>
           <div className="timer" aria-label="Time left"><span style={{ width: `${((v.seconds_left ?? 0) / TURN) * 100}%` }} /></div>
-          {v.me.locked ? <p className="center muted">Locked in. Waiting for {v.opp.name}… ({v.seconds_left}s, then an automatic minimum bet)</p> : (
+          {v.me.locked ? <p className="waiting">Locked in. Waiting for {v.opp.name}… ({v.seconds_left}s, then an automatic minimum bet)</p> : (
             <>
-              <h3>Pick your number</h3>
-              <div className="balls">{[1, 2, 3, 4, 5].map((n) => <button key={n} className={`ball ${pick === n ? "sel" : ""}`} onClick={() => { setPick(n); sfx("click"); }}>{n}</button>)}</div>
-              <div className="stake">
-                <div className="line"><span>Your stake</span><output>{naira(stake)}</output></div>
-                <input type="range" min={Math.min(v.min_stake, v.me.chips)} max={v.me.chips} step="5" value={stake} onChange={(e) => setStake(+e.target.value)} aria-label="Stake" />
-                <div className="chips">{quick.map((q) => <button key={q} onClick={() => setStake(q)}>{naira(q)}</button>)}<button onClick={() => setStake(v.me.chips)}>All in</button></div>
-                <p className="payout">Hit it: <b>+{naira(stake * 4)}</b> · Miss: <b>{naira(-stake)}</b></p>
-              </div>
+              <div className="stake-read"><span>Your stake</span><output>{naira(stake)}</output></div>
+              <ChipTray unit={v.min_stake} stake={stake} setStake={setStake} max={v.me.chips} min={low} />
+              <p className="payout">Hit it: <b className="pos">+{naira(stake * 4)}</b> · Miss: <b className="neg">{naira(-stake)}</b></p>
               {err && <div className="alert" role="alert">{err}</div>}
-              <button className="primary big" disabled={busy || !pick} onClick={() => call("play", { pick, stake })}>{pick ? `Lock in ${naira(stake)} on ${pick}` : "Pick a number first"}</button>
+              <button className="primary big press" disabled={busy || !pick || stake < low} onClick={() => call("play", { pick, stake }, (d) => { sfx("lock"); setV(d); })}>
+                {!pick ? "Pick a number first" : stake < low ? `Add chips (min ${naira(low)})` : `Lock in ${naira(stake)} on ${pick}`}
+              </button>
             </>
           )}
           {sure ? <button className="link" onClick={() => call("leave")}>Really concede? You lose rating but keep your chips.</button> : <button className="link" onClick={() => setSure(true)}>Concede the duel</button>}
-        </div>
+        </section>
       )}
 
       {v.status === "done" && (
@@ -155,6 +176,8 @@ export default function Pvp({ id, notify, onExit, onRefresh, openDuel }) {
         </div>
       )}
       {err && v.status !== "playing" && <div className="alert">{err}</div>}
+      </div>
+      </div>
       <ChatBox friend={friend} notify={notify} onRefresh={onRefresh} openDuel={openDuel} compact />
     </div>
   );

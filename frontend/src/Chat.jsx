@@ -9,6 +9,20 @@ const BUYINS = [500, 1000, 2500, 5000];
 const QUICK = ["Nice one!", "Omo!", "Too easy", "Well played"];
 // Cards and system notes saved by older versions start with an emoji.
 const plain = (s) => s.replace(/^[^\p{L}\p{N}₦]+/u, "");
+// Send times. The server gives each message's time in seconds (ts).
+const timeFmt = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit" });
+const dayFmt = new Intl.DateTimeFormat([], { weekday: "short", day: "numeric", month: "short" });
+const fullFmt = new Intl.DateTimeFormat([], { dateStyle: "medium", timeStyle: "short" });
+const when = (ts) => (ts ? new Date(ts * 1000) : null);
+function dayLabel(d) {
+  const today = new Date(), yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  return d.toDateString() === today.toDateString() ? "Today" : d.toDateString() === yesterday.toDateString() ? "Yesterday" : dayFmt.format(d);
+}
+function Sent({ ts }) {
+  const d = when(ts);
+  return d ? <time className="msg-time" dateTime={d.toISOString()} title={fullFmt.format(d)}>{timeFmt.format(d)}</time> : null;
+}
 const STATUS = { requested: "waiting", active: "approved", declined: "declined", paid: "repaid", invited: "waiting", playing: "in progress", done: "finished", cancelled: "cancelled" };
 
 export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, compact }) {
@@ -94,11 +108,16 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
       )}
       <div className="msgs" ref={list}>
         {!msgs.length && <p className="muted center">Say hi to {name}</p>}
-        {msgs.map((m) => m.kind === "system" ? (
-          <div key={m.id} className="sys">{m.mine ? "You" : name}: {plain(m.body)}</div>
+        {msgs.map((m, i) => {
+          // A date line ("Today", "Yesterday", "Mon 14 Dec") wherever the day changes.
+          const d = when(m.ts), prev = i > 0 ? when(msgs[i - 1].ts) : null;
+          const day = d && (!prev || prev.toDateString() !== d.toDateString()) && <div className="day-sep" key={`day-${m.id}`}><span>{dayLabel(d)}</span></div>;
+          return [day, m.kind === "system" ? (
+          <div key={m.id} className="sys">{m.mine ? "You" : name}: {plain(m.body)} <Sent ts={m.ts} /></div>
         ) : m.card ? (
           <div key={m.id} className={`mcard ${m.mine ? "mine" : ""}`}>
             <p>{m.mine ? "You: " : `${name}: `}{plain(m.body)}</p>
+            <Sent ts={m.ts} />
             <span className={`pill ${m.card.status}`}>{STATUS[m.card.status] || m.card.status}</span>
             {m.card.can_respond && m.card.type === "loan" && (
               <div className="actions"><button className="primary" onClick={() => reply(`/api/loans/${m.card.id}/respond`, true, () => notify("Loan sent", "loan"))}>Lend {naira(m.card.amount)}</button>
@@ -110,10 +129,11 @@ export default function ChatBox({ friend, notify, onRefresh, openDuel, onBack, c
               <div className="actions"><button onClick={() => openDuel(m.card.id)}>Open duel</button></div>)}
           </div>
         ) : m.kind === "image" ? (
-          <div key={m.id} className={`msg pic-msg ${m.mine ? "mine" : ""}`}><ChatImage id={m.image} /></div>
+          <div key={m.id} className={`msg pic-msg ${m.mine ? "mine" : ""}`}><ChatImage id={m.image} /><Sent ts={m.ts} /></div>
         ) : (
-          <div key={m.id} className={`msg ${m.mine ? "mine" : ""}`}>{m.body}</div>
-        ))}
+          <div key={m.id} className={`msg ${m.mine ? "mine" : ""}`}>{m.body}<Sent ts={m.ts} /></div>
+        )];
+        })}
         {sending && <div className="msg pic-msg mine"><span className="pic loading" aria-label="Sending picture" /></div>}
       </div>
       {err && <div className="alert" role="alert">{err}</div>}

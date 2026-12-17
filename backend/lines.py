@@ -38,10 +38,10 @@ FOLLOW = {
              "The number wan tire us.", "Una see wahala?", "We go bounce back, my guy.", "Na so e be for table."],
 }
 FLAVOR = {
-    "mama": {"both": ["Ah, my pot go boil well today.", "Una dey make Mama smile o.", "Both of us chop. God is good."],
-             "you": ["My money don thin small, but I no vex.", "You too try, my pikin.", "Na so Mama go cook another pot."],
-             "ai": ["Thank God, my pot don get oil.", "I no dey greedy, but I go take am.", "See your Mama dey win small small."],
-             "none": ["Both of us don lose, God go provide.", "My pot spill small, but we go cook again.", "No wahala, Mama no dey vex."]},
+    "mama": {"both": ["Ah, na we two dey shine today.", "Guy Man and {user} for the win, no stress.", "Both of us chop. God is good."],
+             "you": ["My money don thin small, but I no vex.", "You try, my guy. I go cool down.", "Na so e be. Guy Man go play am again, easy."],
+             "ai": ["Small small, the money dey enter.", "I no dey greedy, but I go take am.", "See Guy Man dey win quietly."],
+             "none": ["Both of us don lose, God go provide.", "No stress, my guy. Next round dey.", "No wahala, Guy Man no dey vex."]},
     "area": {"both": ["Area Boy and {user} dey rule the street!", "We hit am like danfo conductor collect change!", "Double up! Na vibes!"],
              "you": ["You hit me? I go hit you back double!", "Haba, you carry my money like agbero!", "Next round I no go send message, I go send trouble."],
              "ai": ["Na me be Area Boy! Make una clap!", "I dey enter this table like owambe!", "Pay me my money, I no get change."],
@@ -81,7 +81,7 @@ STAND = {
     "final": ["Last round! Everything dey table.", "Final round, make we settle am.", "Na the last call, {user}. Bet well.", "This one go decide who go chop.", "No more rounds after this one."],
 }
 PERSONA = {
-    "mama": ["Small small catch monkey.", "Make I no use my pot money play.", "I dey bet small, no be fear.", "Abeg, make una no vex me.", "I wan buy pepper for house still."],
+    "mama": ["Small small catch monkey.", "Make I no use my rent money play.", "I dey bet small, no be fear.", "Easy, my guy. No pressure.", "I still wan buy suya after this."],
     "area": ["Una dey fear? Na today I go show una!", "I dey come with full force.", "No dull, no fear, na only vibes.", "I carry my chest comot.", "The street dey watch."],
     "chairman": ["I don read the board.", "Money no dey sleep.", "Na strategy dey rule this table.", "I dey calculate, you dey guess.", "Pressure na my friend."],
 }
@@ -99,8 +99,8 @@ GIST = {
     "respect": ["Respect dey go both ways, my guy.", "Na gentleman game be this. Thank you.", "I appreciate. Now make I collect your money.", "Respect accepted. Business continues.", "You get manners. I go still bet well.", "Na so we do am for the street. Respect."],
 }
 GIST_FLAVOR = {
-    "mama": {"tease": ["My pikin, tease Mama? I go add pepper!", "Hmm, you go chop your words."], "beg": ["Come, come, Mama go pity you small.", "Beg well, I dey listen."],
-             "boast": ["Boast dey tire. Eat something.", "Mama don see plenty big boys."], "respect": ["God bless you, my pikin.", "See good manners!"]},
+    "mama": {"tease": ["You dey tease Guy Man? I dey cool, no stress.", "Hmm, you go chop your words."], "beg": ["Ehen, Guy Man go pity you small.", "Beg well, I dey listen."],
+             "boast": ["Boast dey tire. Calm down small.", "Guy Man don see plenty big boys."], "respect": ["God bless you, my guy.", "See good manners!"]},
     "area": {"tease": ["You wan fight me? Na vibes only!", "Ahn ahn, na me you dey tease?"], "beg": ["Beg? Area Boy no dey hear that language!", "Ha, na so you dey beg?"],
              "boast": ["Come let me show you who be boss!", "You dey form big man for my street?"], "respect": ["Na you be my guy!", "Respect! Make we toast."]},
     "chairman": {"tease": ["Noted. Emotions are not a strategy.", "Amusing. Continue."], "beg": ["Sentiment is expensive here.", "I do not negotiate with luck."],
